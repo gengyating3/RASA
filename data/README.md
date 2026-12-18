@@ -35,13 +35,15 @@ A `normalized_mapping` run must never be described as a reproduction of an
 `original_mapping` run. The version is part of the artifact name and is
 validated against the checkpoint configuration when provenance is supplied.
 
-## Sources — verification pending
+## Sources
 
-| Dataset | Description | Information authors must confirm |
+| Dataset | Description | Source corpus and citation |
 |---|---|---|
-| AG News | four-class news topic classification | exact processed-split URL or DOI |
-| MPQA-T / MPQA-P / MPQA-I | opinion type, polarity and intensity from MPQA 3.0 | exact split URL or DOI |
-| Amazon Reviews (English) | one- to five-star review classification | source corpus and processed-split URL or DOI |
+| AG News | four-class news topic classification | AG's corpus of news articles (http://groups.di.unipi.it/~gulli/AG_corpus_of_news_articles.html); benchmark split from Zhang, Zhao & LeCun, NeurIPS 2015 |
+| MPQA-T / MPQA-P / MPQA-I | opinion type, polarity and intensity | MPQA Opinion Corpus 3.0, Deng & Wiebe (2015), doi:10.3115/v1/N15-1146 (https://mpqa.cs.pitt.edu/); annotation scheme Wiebe, Wilson & Cardie (2005), doi:10.1007/s10579-005-7880-9 |
+| Amazon Reviews (English) | one- to five-star review classification | English subset of the Multilingual Amazon Reviews Corpus, Keung, Lu, Szarvas & Smith (2020), doi:10.18653/v1/2020.emnlp-main.369 (https://registry.opendata.aws/amazon-reviews-ml/) |
 
-No dataset licence or availability URL is asserted here until the authors
-verify the sources.
+These are the upstream source corpora. The processed CSV splits used in the
+experiments are not distributed here. The exact split indices and the
+document-level partition / cleaning steps remain to be supplied by the authors;
+no redistribution of the corpora is asserted by this repository.

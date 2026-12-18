@@ -144,3 +144,24 @@ A citation entry will be added once the accompanying paper is published.
 Released under the MIT License. See `LICENSE` for the full text and copyright
 notice. See `THIRD_PARTY_NOTICES.md` for dependency, model and dataset notices;
 those apply independently of this repository's licence.
+
+## 12. Data and Code Availability
+
+**Code availability.** The source code for RASA, including the implementation
+of the proposed method, baseline methods, ablation studies, and evaluation
+scripts, is publicly available at https://github.com/gengyating3/RASA.
+
+**Data availability.** The experiments use three publicly available source
+corpora. This repository does not redistribute any corpus or processed split;
+the processed CSV splits must be obtained or reconstructed by the user as
+described in `DATA.md` and `data/README.md`.
+
+| Corpus | Used for | Reference / DOI | Homepage |
+|---|---|---|---|
+| MPQA Opinion Corpus 3.0 | MPQA Type / Polarity / Intensity | Deng & Wiebe (2015), doi:10.3115/v1/N15-1146; annotation scheme: Wiebe, Wilson & Cardie (2005), doi:10.1007/s10579-005-7880-9 | https://mpqa.cs.pitt.edu/ |
+| AG News | AG News topic classification | Zhang, Zhao & LeCun (2015), NeurIPS 28 | https://groups.di.unipi.it/~gulli/AG_corpus_of_news_articles.html |
+| Multilingual Amazon Reviews Corpus (English subset) | Amazon Reviews star rating | Keung, Lu, Szarvas & Smith (2020), doi:10.18653/v1/2020.emnlp-main.369 | https://registry.opendata.aws/amazon-reviews-ml/ |
+
+The exact processed splits, including the document-level MPQA partition search
+and the Amazon cleaning step, are not redistributed here. Split indices or a
+reconstruction script may be added in a future release.

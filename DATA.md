@@ -33,14 +33,23 @@ configurations. A run using one must never be reported as a replication of a
 run using the other. The selected version is part of every artifact name and
 is checked by the completeness validator when provenance is supplied.
 
-## 3. What authors must provide to rerun the experiments
+## 3. Source corpora
+
+| Task family | Source corpus | Citation |
+|---|---|---|
+| MPQA-T / MPQA-P / MPQA-I | MPQA Opinion Corpus 3.0 | Deng & Wiebe (2015), doi:10.3115/v1/N15-1146; annotation scheme Wiebe, Wilson & Cardie (2005), doi:10.1007/s10579-005-7880-9 |
+| AG News | AG's corpus of news articles | Zhang, Zhao & LeCun (2015), NeurIPS 28 |
+| Amazon Reviews | English subset of the Multilingual Amazon Reviews Corpus | Keung, Lu, Szarvas & Smith (2020), doi:10.18653/v1/2020.emnlp-main.369 |
+
+## 4. What authors must provide to rerun the experiments
 
 1. The processed CSV splits, placed under `data/` in the layout above.
-2. The exact source URL or DOI for each processed split.
-3. The split sizes and the indices or script used to create them.
-4. Confirmation of the preprocessing version associated with any archived
+2. The split sizes and the indices or script used to create them (the
+   document-level MPQA partition search and the Amazon cleaning step).
+3. Confirmation of the preprocessing version associated with any archived
    checkpoint they intend to compare against.
-5. Licence and redistribution terms for the processed splits.
+4. Licence and redistribution terms for the processed splits.
 
 No dataset file is included, and no dataset licence is asserted in this
-repository.
+repository. The upstream corpora and their citations are listed above and in
+`README.md` Section 12.
