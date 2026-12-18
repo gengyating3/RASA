@@ -11,7 +11,7 @@ Active learning for text classification must cope with unreliable model scores
 early in the loop and redundant selections within a batch. RASA addresses both
 by (i) estimating uncertainty only over valid score rows, (ii) selecting one
 representative item per encoder cluster, and (iii) gradually shifting the
-sampling weight from uncertainty to representativeness across rounds. The
+sampling emphasis from representativeness to uncertainty across rounds. The
 repository provides the method, comparator baselines, ablations and the
 evaluation code needed to reproduce the reported experiments.
 
@@ -25,9 +25,10 @@ annotation budget a candidate batch is chosen by a weighted combination of:
   treated as maximum entropy;
 - **representativeness**: distance to the nearest cluster centre in encoder
   space, computed with k-means;
-- **stage-adaptive weighting**: a forward schedule moving the sampling weight
-  from 0.25 to 0.55 over the adaptive stage (mean 0.40), with a warm-up phase
-  that uses the clustering-then-entropy policy.
+- **stage-adaptive weighting**: a forward schedule in which the weight on
+  uncertainty rises from 0.25 to 0.55 while the weight on representativeness
+  falls from 0.75 to 0.45 over the adaptive stage (mean uncertainty weight
+  0.40), with a warm-up phase that uses the clustering-then-entropy policy.
 
 Two adapted comparators are provided. **PromptAL (adapted)** implements the
 published acquisition formula for FLAN-T5, preserves the joint sampling
