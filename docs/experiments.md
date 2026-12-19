@@ -31,7 +31,7 @@ Examples:
 
 ```
 mpqa_i_rasa_original_mapping_5seeds
-mpqa_i_uniform_treatment_normalized_mapping_5seeds
+mpqa_i_uniform_treatment_original_mapping_5seeds
 agnews_rasa_5seeds
 agnews_promptal_adapted_5seeds
 mpqa_i_cfp_al_adapted_original_mapping_5seeds
@@ -89,9 +89,9 @@ the primary tables.
 Each key has an end-to-end training notebook of the same basename in
 `notebooks/`. The first ten variants use dedicated `AFL_METHOD` branches; the
 last three use the archived `ABL_VARIANT` parameter (`fixed`, `no_warm` and
-`uniform_invalid`). The archived MPQA-I uniform-treatment notebook carries the
-label-fixed preprocessing and is therefore registered as `normalized_mapping`.
-The implementations live in `src/methods/ablations.py`,
+`uniform_invalid`). The archived MPQA-I uniform-treatment notebook uses the
+same `original_mapping` preprocessing as the reported RASA and zero-entropy
+fallback results. The implementations live in `src/methods/ablations.py`,
 `src/methods/seqprob_embedding.py` and in the released notebooks; the notebook
 supplies the training loop.
 
@@ -120,9 +120,8 @@ level as their PromptAL counterparts and are selected through the same
 `uniform` and the ablation variants as samplers for CPU-level tests through
 `scripts/run_method.py`. The `uniform` sampler entry is retained for CPU tests
 and has no label preprocessing; the corresponding end-to-end experiment is
-registered separately as `mpqa_i_uniform_treatment` with
-`normalized_mapping`. `scripts/summarize.py` reports only entries with
-`trainer=True`.
+registered separately as `mpqa_i_uniform_treatment` with `original_mapping`.
+`scripts/summarize.py` reports only entries with `trainer=True`.
 
 ## 4. Running one experiment
 

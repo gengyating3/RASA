@@ -44,8 +44,8 @@ class TestNaming(unittest.TestCase):
                          "mpqa_i_rasa_original_mapping_5seeds")
         self.assertEqual(build_name("AGNEWS", "rasa", 5),
                          "agnews_rasa_5seeds")
-        self.assertEqual(build_name("MPQA-I", "uniform_treatment", 5, "normalized_mapping"),
-                         "mpqa_i_uniform_treatment_normalized_mapping_5seeds")
+        self.assertEqual(build_name("MPQA-I", "uniform_treatment", 5, "original_mapping"),
+                         "mpqa_i_uniform_treatment_original_mapping_5seeds")
         self.assertIn("smoke", build_name("MPQA-I", "rasa", 1, "original_mapping", smoke=True))
 
     def test_preprocessing_only_for_mpqai(self):
@@ -114,9 +114,11 @@ class TestLabelIsolation(unittest.TestCase):
         b = build_name("MPQA-I", "rasa", 5, "normalized_mapping")
         self.assertNotEqual(a, b)
 
-    def test_uniform_label_versions_are_isolated(self):
+    def test_uniform_uses_original_mapping(self):
+        # Author decision: RASA, Uniform treatment and zero-entropy fallback
+        # all use original_mapping; normalized_mapping is not a reported result.
         self.assertEqual(resolve("mpqa_i_uniform_treatment").preprocessing,
-                         "normalized_mapping")
+                         "original_mapping")
         self.assertEqual(resolve("uniform").preprocessing, "n/a")
         self.assertEqual(resolve("mpqa_i_fixed_weight").preprocessing,
                          "original_mapping")

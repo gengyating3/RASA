@@ -17,13 +17,13 @@ Two explicit preprocessing versions are provided; **no experiment result is
 silently re-labelled**:
 
   * ``original_mapping``    (default) - byte-for-byte the original notebook behaviour.
-    This is the version used by every finished MPQA-I checkpoint in this
-    reported experiments. Keep it as the
+    This is the version used by every reported MPQA-I result, including RASA,
+    Uniform treatment and the zero-entropy fallback. Keep it as the
     default so historical numbers remain reproducible.
   * ``normalized_mapping`` - applies ``normalize_intensity_label`` (hyphen ->
     space, lowercase, whitespace collapse) before mapping. This is a separate
-    preprocessing version used by the archived uniform-treatment ablation only.
-    It must not be merged with or reported as a replication of default runs.
+    preprocessing version that is not used by any reported result. It must not
+    be merged with or reported as a replication of default runs.
 
 See DATA.md and docs/experiments.md for the per-experiment version mapping.
 """

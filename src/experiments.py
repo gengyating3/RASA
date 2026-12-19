@@ -15,7 +15,7 @@ where ``preprocessing`` is omitted for datasets without compound-label
 ambiguity (i.e. every dataset except MPQA-I). For example::
 
     mpqa_i_rasa_original_mapping_5seeds
-    mpqa_i_uniform_treatment_normalized_mapping_5seeds
+    mpqa_i_uniform_treatment_original_mapping_5seeds
     agnews_rasa_5seeds
     agnews_promptal_adapted_5seeds
 
@@ -131,7 +131,7 @@ _CFP = (
 _ABLATIONS_SERVER = (
     ("mpqa_p_fixed_weight",    "MPQA-P / Fixed weight",      "fixed_weight",     "MPQA-P", "RASA", "mpqa_p_fixed_weight",    "n/a",                   "fixed"),
     ("mpqa_p_without_warmup",  "MPQA-P / Without warm-up",   "without_warmup",   "MPQA-P", "RASA", "mpqa_p_without_warmup",  "n/a",                   "no_warm"),
-    ("mpqa_i_uniform_treatment", "MPQA-I / Uniform treatment", "uniform_treatment", "MPQA-I", "RASA", "mpqa_i_uniform_treatment", "normalized_mapping", "uniform_invalid"),
+    ("mpqa_i_uniform_treatment", "MPQA-I / Uniform treatment", "uniform_treatment", "MPQA-I", "RASA", "mpqa_i_uniform_treatment", "original_mapping", "uniform_invalid"),
 )
 
 _SAMPLERS = (
