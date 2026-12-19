@@ -179,13 +179,13 @@ agnews_classname2classindex = {
     2: 1,
     3: 2,
     4: 3,
-}         # 类别到整数索引
+}         # class name -> integer index
 agnews_classname2classid = {
     1: AGNEWS_IDS[0],
     2: AGNEWS_IDS[1],
     3: AGNEWS_IDS[2],
     4: AGNEWS_IDS[3],
-}         # 类别到文本标签
+}         # class name -> text label
 agnews_classid2classname = {v:k for k, v in agnews_classname2classid.items()}
 agnews_classid2classindex = {agnews_classname2classid[k]:v for k, v in agnews_classname2classindex.items()}
 
@@ -302,10 +302,10 @@ def decompose_amzn(dataset, filter_lang='en'):
     for title, body, lang, stars in zip(dataset.review_title, dataset.review_body, dataset.language, dataset.stars):
         if lang == filter_lang:
             if AFL_APPROACH == "FINE-TUNING":
-                X = X + [f'{title} | {body}'[:900]]   # 截断文本最长 900 字符，防止 OOM (显存溢出)
+                X = X + [f'{title} | {body}'[:900]]   # cap text at 900 chars to avoid OOM
             elif AFL_APPROACH == "IN-CONTEXT":
                 X = X + ['{ ' + f'{" ".join(title.splitlines())} | {" ".join(body.splitlines())}'[:900] + ' } :']
-            y = y + [AMZN_IDS[stars-1]]    # 根据评分星级转换为 ID 映射
+            y = y + [AMZN_IDS[stars-1]]    # map star rating to class ID
     return X, y
 
 def fetch_dataset(dataset_name=DATASET_NAME, fold=0, show_counter=False, label_version=None):
@@ -368,7 +368,7 @@ def fetch_dataset(dataset_name=DATASET_NAME, fold=0, show_counter=False, label_v
          )
         elif len(X_val) < 1200:
             raise ValueError(
-                f"Amazon验证集只有 {len(X_val)} 条，少于原论文要求的1200条"
+                f"Amazon validation set has only {len(X_val)} rows, fewer than the 1200 required by the study"
         )
         if show_counter == True:
             count_labels(Y_train=y_train, Y_val=y_val, Y_test=y_test)

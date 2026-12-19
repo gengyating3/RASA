@@ -23,13 +23,31 @@ def calculate_agnews_f1_measure(extracted_preds, extracted_targets, average='wei
     return f1_score(extracted_targets, extracted_preds, average=average)
 
 
-def get_intensity_id(vec):
+# The five ordered intensity levels defined by the study (paper Sec. 4.1):
+# low, low-medium, medium, medium-high, high.
+INTENSITY_VECTORS = {
+    (1, 0, 0): 0, (1, 1, 0): 1, (0, 1, 0): 2,
+    (0, 1, 1): 3, (0, 0, 1): 4,
+}
+UNKNOWN_INTENSITY_ID = 1  # legacy default (low-medium) used by archived results
+
+
+def get_intensity_id(vec, strict=False):
+    """Map a one-hot intensity vector to its ordered class index.
+
+    The five vectors below are the only labels defined by the study. Any other
+    vector is out of the method's definition. For backward compatibility with
+    archived results the default still maps unknown vectors to
+    ``UNKNOWN_INTENSITY_ID`` (low-medium), matching the verbatim notebook
+    behaviour; pass ``strict=True`` to raise instead of silently defaulting.
+    """
     v = vec.tolist() if hasattr(vec, 'tolist') else list(vec)
-    mapping = {
-        (1, 0, 0): 0, (1, 1, 0): 1, (0, 1, 0): 2,
-        (0, 1, 1): 3, (0, 0, 1): 4,
-    }
-    return mapping.get(tuple(v), 1)  # original_mapping default = low-medium
+    key = tuple(v)
+    if key in INTENSITY_VECTORS:
+        return INTENSITY_VECTORS[key]
+    if strict:
+        raise ValueError("Unrecognised intensity vector: %r" % (v,))
+    return UNKNOWN_INTENSITY_ID
 
 
 def calculate_intensity_d_correctness_score(preds, targets, d=1):

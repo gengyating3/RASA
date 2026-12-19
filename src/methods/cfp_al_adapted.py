@@ -49,24 +49,41 @@ def sample_cfp_al_adapted(X, y, emb, m, seed=0, iteration=1,
     if pool_ids is None:
         pool_ids = list(range(n))
     pool_ids = list(pool_ids)
-    if labeled_ids is None:
-        rng = np.random.RandomState(int(seed))
-        labeled_ids = [pool_ids[i] for i in
-                       sorted(rng.choice(n, size=min(max(1, m), n), replace=False).tolist())]
-    labeled_ids = [int(i) for i in labeled_ids]
-
     if pool_logp is None:
-        pool_logp = _log_probs(scores)
-    if labeled_features is None:
-        # labelled features may be supplied explicitly; otherwise derive from
-        # positional alignment with the first len(labeled_ids) pool rows.
-        labeled_features = encoder[:len(labeled_ids)]
-    if labeled_logp is None:
-        labeled_logp = np.asarray(pool_logp, dtype=np.float64)[:len(labeled_ids)]
+        pool_logp = np.asarray(_log_probs(scores), dtype=np.float64)
+    else:
+        pool_logp = np.asarray(pool_logp, dtype=np.float64)
 
+    if labeled_ids is None:
+        # CFP-AL requires a labelled set DISJOINT from the unlabelled pool.
+        # When none is supplied, deterministically reserve a prefix of the
+        # pool as a warm-up labelled stand-in. This mirrors the runner/test
+        # convention (ids[:m] labelled, ids[m:] pool). Sampling the labelled
+        # set from the same pool (the old behaviour) always failed the
+        # disjointness check in query_core.cfp_query.
+        m_int = max(1, int(m))
+        k = min(m_int, max(1, n - m_int))
+        if k < 1 or (n - k) < 1:
+            raise ValueError("Pool too small for a disjoint CFP-AL labelled set")
+        labeled_ids = pool_ids[:k]
+        if labeled_features is None:
+            labeled_features = encoder[:k]
+        if labeled_logp is None:
+            labeled_logp = pool_logp[:k]
+        pool_ids = pool_ids[k:]
+        encoder = encoder[k:]
+        pool_logp = pool_logp[k:]
+    else:
+        labeled_ids = [int(i) for i in labeled_ids]
+        if labeled_features is None:
+            labeled_features = encoder[:len(labeled_ids)]
+        if labeled_logp is None:
+            labeled_logp = pool_logp[:len(labeled_ids)]
+
+    batch = min(int(m), len(pool_ids))
     return QC.cfp_query(
         encoder, labeled_features, pool_logp, labeled_logp,
-        pool_ids, labeled_ids, max(1, min(int(iteration), 9)), batch_size=int(m),
+        pool_ids, labeled_ids, max(1, min(int(iteration), 9)), batch_size=batch,
     )
 
 

@@ -21,6 +21,9 @@ Contract:
   - Only the named factor changes; all else identical to sample_rasa.
   - Per-cluster argmax of the score; selection returned in pool order.
   - No seed selection and no fabricated values.
+  - Invalid-score counts are printed to stdout only. This CPU sampler never
+    writes files; per-event ``sampling_diagnostics.jsonl`` logs are produced
+    exclusively by the end-to-end archival notebooks, not by this module.
 
 For seqprob variants the caller injects an embedding method that returns
 (softmax probabilities over complete-label-sequence log-probs, encoder) as emb.
@@ -127,8 +130,10 @@ def _select_by_score(encoder, m, seed, score):
     centre_distance = np.linalg.norm(encoder - km.cluster_centers_[km.labels_], axis=1)
     rep = 1.0 - _minmax(centre_distance)
     selected = []
-    for cid in range(m):
+    for cid in np.unique(km.labels_):
         members = np.flatnonzero(km.labels_ == cid)
+        if len(members) == 0:
+            continue  # empty cluster: skip (no argmax on an empty array)
         selected.append(int(members[np.argmax(score[members])]))
     return selected, rep
 
@@ -188,8 +193,12 @@ def sample_ablation_variant(X, y, emb, number_of_samples, seed=0, iteration=1, v
                 cd = np.linalg.norm(encoder - km.cluster_centers_[km.labels_], axis=1)
                 rep = 1.0 - _minmax(cd)
                 score = b * rep + a * uncertainty
-                selected = [int(np.flatnonzero(km.labels_ == cid)[np.argmax(
-                    score[np.flatnonzero(km.labels_ == cid)])]) for cid in range(m)]
+                selected = []
+                for cid in np.unique(km.labels_):
+                    members = np.flatnonzero(km.labels_ == cid)
+                    if len(members) == 0:
+                        continue
+                    selected.append(int(members[np.argmax(score[members])]))
         print(f"{variant}: iter={iteration} (seqprob, delta={_DELTA})")
         return _pack(X, y, n, selected)
 
@@ -227,8 +236,10 @@ def sample_ablation_variant(X, y, emb, number_of_samples, seed=0, iteration=1, v
         rep = 1.0 - _minmax(cd)
         score = b * rep + a * uncertainty
         selected = []
-        for cid in range(m):
+        for cid in np.unique(km.labels_):
             members = np.flatnonzero(km.labels_ == cid)
+            if len(members) == 0:
+                continue
             selected.append(int(members[np.argmax(score[members])]))
 
     print(f"{variant}: iter={iteration} alpha={a:.3f} beta={1-a:.3f} "

@@ -82,13 +82,21 @@ def load_seed_curves(path, metric=METRIC, seeds=None):
 
 def check_completeness(curves, seeds=None, rounds=EXPECTED_ROUNDS,
                        seed_ids=None, budgets=None, config=None,
-                       expected_config=None):
+                       expected_config=None, observed_budgets=None):
     """Validate a set of seed curves and return ``(status, reasons)``.
 
     A result is ``COMPLETE`` only when every expected seed is present exactly
-    once, every budget point appears once in the expected order, and all values
-    are finite and within a plausible micro-F1 range. No missing value is ever
+    once, every curve has ``rounds`` finite values within a plausible micro-F1
+    range, and (when ``observed_budgets`` is supplied) every budget sequence is
+    duplicate-free and in ascending order. No missing value is ever
     interpolated, zero-filled or estimated.
+
+    ``curves`` is ``{seed: [metric@K=10..100]}``: the value list is indexed by
+    the fixed budget grid in ``budgets`` (default K=10,20,...,100). Because the
+    grid is implicit in the value list, budget order/duplication cannot be
+    checked from ``curves`` alone. Pass ``observed_budgets`` (a mapping
+    ``seed -> [budget IDs]``) to enable that check; when it is omitted the
+    check is skipped and this is not treated as a mismatch.
 
     Status values
     -------------
@@ -143,6 +151,19 @@ def check_completeness(curves, seeds=None, rounds=EXPECTED_ROUNDS,
         c = curves[s]
         if len(c) != rounds:
             reasons.append("seed %d has %d/%d rounds" % (s, len(c), rounds))
+
+        # Optional provenance: verify observed budget IDs are duplicate-free and
+        # strictly ascending, and match the expected fixed grid. Only runs when
+        # the caller supplies observed_budgets for this seed.
+        if observed_budgets is not None and s in observed_budgets:
+            obs = [int(b) for b in observed_budgets[s]]
+            if len(set(obs)) != len(obs):
+                reasons.append("seed %d duplicate budgets" % s)
+            if obs != sorted(obs):
+                reasons.append("seed %d unordered budgets" % s)
+            if obs != list(budgets)[:len(obs)]:
+                reasons.append("seed %d budget grid mismatch" % s)
+
         missing = [budgets[i] for i, v in enumerate(c[:rounds]) if v is None]
         if missing:
             reasons.append("seed %d missing K=%s" % (s, ",".join(map(str, missing))))
@@ -162,8 +183,11 @@ def check_completeness(curves, seeds=None, rounds=EXPECTED_ROUNDS,
     if not reasons:
         return "COMPLETE", reasons
     # Data-level corruption takes precedence over provenance problems.
+    # Budget duplication / disorder / grid mismatch are data-level defects: a
+    # curve indexed by the wrong budget grid is not a config disagreement.
     if any(x in r for r in reasons for x in ("NaN", "Inf", "out of range",
-                                              "duplicate", "non-numeric")):
+                                              "duplicate", "non-numeric",
+                                              "unordered budgets", "budget grid mismatch")):
         return "INVALID", reasons
     # Provenance disagreements are reported separately from bad metric values.
     if any("mismatch" in r for r in reasons):

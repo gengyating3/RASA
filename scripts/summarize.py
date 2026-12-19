@@ -25,6 +25,7 @@ Usage:
     python scripts/summarize.py --mode table_2dp --group ablations
 """
 import argparse
+import json
 import os
 import sys
 
@@ -73,7 +74,31 @@ def summarize_one(spec, results_dir, mode, precision, table_precision, nd):
     if path is None:
         return (label, "MISSING", "-", "-", "-", None)
     curves = load_seed_curves(path, seeds=SEEDS)
-    status, reasons = check_completeness(curves, seeds=SEEDS)
+    # Provenance: pass explicit seed IDs and the registry's expected config.
+    # Observed config is read from the checkpoint when present; when absent no
+    # field is fabricated, so historical checkpoints still validate as before.
+    expected_config = {
+        "dataset": spec.dataset,
+        "method": spec.method,
+        "label_preprocessing": spec.preprocessing,
+    }
+    observed_config = None
+    observed_budgets = None
+    try:
+        with open(path, encoding="utf-8") as fh:
+            payload = json.load(fh)
+        if isinstance(payload, dict):
+            observed_config = payload.get("config")
+            seen = payload.get("observed_budgets")
+            if isinstance(seen, dict):
+                observed_budgets = seen
+    except (OSError, ValueError):
+        pass
+    status, reasons = check_completeness(
+        curves, seeds=SEEDS, seed_ids=SEEDS,
+        config=observed_config, expected_config=expected_config,
+        observed_budgets=observed_budgets,
+    )
     if status != "COMPLETE":
         print("%s %s: %s" % (status, label, "; ".join(reasons)), file=sys.stderr)
         return (label, status, "-", "-", "-", reasons)

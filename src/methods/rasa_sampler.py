@@ -16,7 +16,7 @@ from sklearn.cluster import KMeans
 from sklearn.metrics import pairwise_distances_argmin_min
 
 # ---- notebook-equivalent parameters (defaults = reported settings) ----
-NUMBER_OF_SAMPLES_PER_ITERATION = [10]   # notebook expands the scalar to a list
+NUMBER_OF_SAMPLES_PER_ITERATION = 10   # scalar batch size; notebook may expand it to a per-iteration list
 RA_WARMUP_ITERATIONS = 3
 RA_VALID_SCORE_EPS = 1e-8
 SAMPLING_ITERATIONS = 10
@@ -47,10 +47,22 @@ def configure(**kwargs):
         g[_CONFIG_KEYS[key]] = value
 
 
+def _as_count(value):
+    """Normalise a batch-size argument to a positive int.
+
+    The notebook stores a per-iteration list, while the released module uses a
+    scalar. Both are accepted so a direct default call never fails on slicing.
+    """
+    if isinstance(value, (list, tuple, np.ndarray)):
+        value = value[0]
+    return int(value)
+
+
 def sample_entropy(X, y, emb, number_of_samples=NUMBER_OF_SAMPLES_PER_ITERATION, seed=0, encoder_emb=None):
-    entropies = - np.sum(emb * np.log(emb), axis=1)  
+    number_of_samples = _as_count(number_of_samples)
+    entropies = - np.sum(emb * np.log(emb), axis=1)
     sorted_ids = np.argsort(entropies)
-    sampled_ids = sorted_ids[-number_of_samples:]  # 选取熵值最高（即模型最为困惑、不确定性最大）的前 M 样本
+    sampled_ids = sorted_ids[-number_of_samples:]  # highest-entropy (most uncertain) M candidates
 
     sampled_encoder_emb = []
     sampled_X = []
@@ -73,7 +85,8 @@ def sample_entropy(X, y, emb, number_of_samples=NUMBER_OF_SAMPLES_PER_ITERATION,
 
     return sampled_X, sampled_y, rest_X, rest_y
 
-def sample_kmeans_representative(X, y, emb, number_of_samples=NUMBER_OF_SAMPLES_PER_ITERATION[0], seed=0):
+def sample_kmeans_representative(X, y, emb, number_of_samples=NUMBER_OF_SAMPLES_PER_ITERATION, seed=0):
+    number_of_samples = _as_count(number_of_samples)
     km = KMeans(n_clusters=number_of_samples, init=KMEANS_INIT, n_init=KMEANS_CENTROID_SEEDS, max_iter=300, random_state=seed, algorithm=KMEANS_ALGORITHM)
     km.fit(emb)
     centers = np.array(km.cluster_centers_)
@@ -90,7 +103,7 @@ def sample_kmeans_representative(X, y, emb, number_of_samples=NUMBER_OF_SAMPLES_
         selected_ids = np.arange(len(emb))[km.labels_ == cluster_id]
         closests, distances = pairwise_distances_argmin_min(centers[cluster_id:cluster_id+1], cluster_emb)
         closest = closests[0]
-        sampled_X.append(X[selected_ids[closest]])   # 选取距离质心最近的代表性样本
+        sampled_X.append(X[selected_ids[closest]])   # representative nearest the centroid
         sampled_y.append(y[selected_ids[closest]])
         for i, id in enumerate(selected_ids):
             if i != closest:
@@ -99,7 +112,8 @@ def sample_kmeans_representative(X, y, emb, number_of_samples=NUMBER_OF_SAMPLES_
 
     return sampled_X, sampled_y, rest_X, rest_y
 
-def sample_kmeans_representative_then_entropy(X, y, emb, number_of_samples=NUMBER_OF_SAMPLES_PER_ITERATION[0], seed=0):
+def sample_kmeans_representative_then_entropy(X, y, emb, number_of_samples=NUMBER_OF_SAMPLES_PER_ITERATION, seed=0):
+    number_of_samples = _as_count(number_of_samples)
 
     if type(emb).__name__ == 'tuple':
         kmeans_emb = emb[1] # Encoder
@@ -188,8 +202,10 @@ def sample_rasa(X, y, emb, number_of_samples, seed=0, iteration=1):
     hybrid = w_representative * representativeness + w_uncertainty * uncertainty
 
     selected = []
-    for cluster_id in range(m):
+    for cluster_id in np.unique(km.labels_):
         members = np.flatnonzero(km.labels_ == cluster_id)
+        if len(members) == 0:
+            continue  # empty cluster (fewer occupied clusters than m): skip
         selected.append(int(members[np.argmax(hybrid[members])]))
 
     selected_set = set(selected)
