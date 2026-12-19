@@ -35,13 +35,17 @@ class TestNaming(unittest.TestCase):
     def test_default_protocol_is_five_seeds(self):
         self.assertEqual(tuple(SEEDS), (0, 1, 2, 3, 4))
 
+    def test_no_historical_seed_metadata_is_fabricated(self):
+        for spec in EXPERIMENTS.values():
+            self.assertFalse(hasattr(spec, "historical_seeds"))
+
     def test_name_format(self):
         self.assertEqual(build_name("MPQA-I", "rasa", 5, "original_mapping"),
                          "mpqa_i_rasa_original_mapping_5seeds")
         self.assertEqual(build_name("AGNEWS", "rasa", 5),
                          "agnews_rasa_5seeds")
-        self.assertEqual(build_name("MPQA-I", "fixed_weight", 5, "normalized_mapping"),
-                         "mpqa_i_fixed_weight_normalized_mapping_5seeds")
+        self.assertEqual(build_name("MPQA-I", "uniform_treatment", 5, "normalized_mapping"),
+                         "mpqa_i_uniform_treatment_normalized_mapping_5seeds")
         self.assertIn("smoke", build_name("MPQA-I", "rasa", 1, "original_mapping", smoke=True))
 
     def test_preprocessing_only_for_mpqai(self):
@@ -109,6 +113,13 @@ class TestLabelIsolation(unittest.TestCase):
         a = build_name("MPQA-I", "rasa", 5, "original_mapping")
         b = build_name("MPQA-I", "rasa", 5, "normalized_mapping")
         self.assertNotEqual(a, b)
+
+    def test_uniform_label_versions_are_isolated(self):
+        self.assertEqual(resolve("mpqa_i_uniform_treatment").preprocessing,
+                         "normalized_mapping")
+        self.assertEqual(resolve("uniform").preprocessing, "n/a")
+        self.assertEqual(resolve("mpqa_i_fixed_weight").preprocessing,
+                         "original_mapping")
 
 
 class TestRunnerSummarizeConsistency(unittest.TestCase):

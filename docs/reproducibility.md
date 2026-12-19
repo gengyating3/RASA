@@ -175,5 +175,6 @@ training requires a CUDA-capable PyTorch installation and the datasets.
 4. **PromptAL (adapted) and CFP-AL (adapted) are FLAN-T5 adaptations.** They
    implement published acquisition criteria but are not the original software
    distributions and should be cited accordingly.
-5. **The repository licence is unresolved.** `LICENSE` is a placeholder until
-   the authors select and confirm a licence; see `THIRD_PARTY_NOTICES.md`.
+5. **The repository is released under the MIT License.** `LICENSE` contains the
+   full MIT text; third-party assets and datasets are listed in
+   `THIRD_PARTY_NOTICES.md`.

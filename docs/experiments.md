@@ -31,7 +31,7 @@ Examples:
 
 ```
 mpqa_i_rasa_original_mapping_5seeds
-mpqa_i_fixed_weight_normalized_mapping_5seeds
+mpqa_i_uniform_treatment_normalized_mapping_5seeds
 agnews_rasa_5seeds
 agnews_promptal_adapted_5seeds
 mpqa_i_cfp_al_adapted_original_mapping_5seeds
@@ -118,9 +118,10 @@ level as their PromptAL counterparts and are selected through the same
 
 `src/methods/registry.py` additionally exposes `random`, `rep_un`, `rep_rep`,
 `uniform` and the ablation variants as samplers for CPU-level tests through
-`scripts/run_method.py`. The `uniform` sampler entry is retained for CPU tests;
-the corresponding end-to-end experiment is registered separately as
-`mpqa_i_uniform_treatment`. `scripts/summarize.py` reports only entries with
+`scripts/run_method.py`. The `uniform` sampler entry is retained for CPU tests
+and has no label preprocessing; the corresponding end-to-end experiment is
+registered separately as `mpqa_i_uniform_treatment` with
+`normalized_mapping`. `scripts/summarize.py` reports only entries with
 `trainer=True`.
 
 ## 4. Running one experiment

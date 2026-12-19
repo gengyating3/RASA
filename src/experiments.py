@@ -15,7 +15,7 @@ where ``preprocessing`` is omitted for datasets without compound-label
 ambiguity (i.e. every dataset except MPQA-I). For example::
 
     mpqa_i_rasa_original_mapping_5seeds
-    mpqa_i_fixed_weight_normalized_mapping_5seeds
+    mpqa_i_uniform_treatment_normalized_mapping_5seeds
     agnews_rasa_5seeds
     agnews_promptal_adapted_5seeds
 
@@ -56,10 +56,6 @@ class ExperimentSpec:
     @property
     def checkpoint_names(self):
         return (build_name(self.dataset, self.method, 5, self.preprocessing) + "_checkpoint",)
-
-    @property
-    def historical_seeds(self) -> int:
-        return 5
 
     @property
     def source(self) -> str:
@@ -147,7 +143,7 @@ _SAMPLERS = (
 )
 
 _SAMPLER_ONLY = (
-    ("uniform", "Uniform treatment", "uniform", "MPQA-I", "UNIFORM_TREATMENT", DEFAULT_PREPROCESSING),
+    ("uniform", "Uniform treatment", "uniform", "MPQA-I", "UNIFORM_TREATMENT", "n/a"),
 )
 
 

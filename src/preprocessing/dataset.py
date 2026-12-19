@@ -20,10 +20,10 @@ silently re-labelled**:
     This is the version used by every finished MPQA-I checkpoint in this
     reported experiments. Keep it as the
     default so historical numbers remain reproducible.
-  * ``normalized`` - applies ``normalize_intensity_label`` (hyphen -> space,
-    lowercase, whitespace collapse) before mapping. This is a NEW preprocessing
-    version. It has NOT been used to produce any reported result. Any experiment
-    run with it must be labelled as such and reported separately.
+  * ``normalized_mapping`` - applies ``normalize_intensity_label`` (hyphen ->
+    space, lowercase, whitespace collapse) before mapping. This is a separate
+    preprocessing version used by the archived uniform-treatment ablation only.
+    It must not be merged with or reported as a replication of default runs.
 
 See DATA.md and docs/experiments.md for the per-experiment version mapping.
 """

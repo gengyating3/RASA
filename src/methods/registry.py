@@ -89,8 +89,9 @@ def _specs() -> Tuple[MethodSpec, ...]:
                    "released implementation", "sample_ablation_variant[no_warmup]",
                    "notebooks/mpqa_i_without_warmup.ipynb", ""),
         MethodSpec("uniform", "Uniform treatment", "sampler", "src/methods/ablations.py",
-                   "released implementation", "sample_ablation_variant[uniform]", None,
-                   "Sampler entry only; no end-to-end trainer is packaged."),
+                   "released implementation", "sample_ablation_variant[uniform]",
+                   "notebooks/mpqa_i_uniform_treatment.ipynb",
+                   "CPU sampler entry; end-to-end trainer is registered as mpqa_i_uniform_treatment."),
         MethodSpec("maxfallback", "Maximum-score fallback", "sampler",
                    "src/methods/ablations.py", "released implementation",
                    "sample_ablation_variant[maxfallback]",
@@ -110,7 +111,6 @@ SPECS: Dict[str, MethodSpec] = {s.key: s for s in _specs()}
 
 # Sources that could not be confirmed; no implementation is invented for them.
 UNAVAILABLE_SOURCES = (
-    "Uniform treatment end-to-end training notebook (sampler source exists).",
     "Per-dataset checkpoint-level raw traces (intentionally not shipped).",
 )
 

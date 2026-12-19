@@ -141,6 +141,26 @@ class TestNotebookDependencies(unittest.TestCase):
                     with open(os.path.join(base, f), encoding="utf-8") as fh:
                         ast.parse(fh.read(), filename=f)
 
+    def test_notebook_code_cells_are_syntactically_valid(self):
+        nb_dir = os.path.join(ROOT, "notebooks")
+        for name in sorted(f for f in os.listdir(nb_dir) if f.endswith(".ipynb")):
+            with self.subTest(notebook=name):
+                with open(os.path.join(nb_dir, name), encoding="utf-8") as fh:
+                    nb = json.load(fh)
+                source = []
+                for cell in nb.get("cells", []):
+                    if cell.get("cell_type") != "code":
+                        continue
+                    for line in "".join(cell.get("source", [])).splitlines():
+                        stripped = line.lstrip()
+                        if stripped.startswith("%") or stripped.startswith("!"):
+                            indent = line[:len(line) - len(stripped)]
+                            source.append(indent + "pass")
+                        else:
+                            source.append(line)
+                    source.append("")
+                ast.parse("\n".join(source), filename=name)
+
 
 class TestCheckpointIO(unittest.TestCase):
     def test_roundtrip_and_missing_fields(self):
