@@ -75,6 +75,21 @@ same acquisition rules and five-seed, ten-round protocol:
   For notebook execution install `requirements-lock.txt` and select its Python
   kernel; it adds `matplotlib`, `seaborn`, `datasets`, `ipykernel` and `nbformat`.
 
+The acquisition rules are defined once in `src/methods/` (`rasa_sampler.py`,
+`ablations.py`, `promptal_adapted.py`, `query_core.py`) and used by the shared
+engine. The self-contained notebooks carry the same rules inline so they run
+without importing the package; the core samplers (`sample_rasa`,
+`sample_kmeans_representative`, `sample_entropy`, and the cluster-then-entropy
+variant) are line-for-line equivalent, and a regression test checks that the
+notebook copies keep the empty-cluster guard and the stage-adaptive weights.
+Any change to a sampling rule must be applied to both locations; run
+`python -m unittest discover -s tests` to verify they stay in sync.
+
+Train/validation/test acquisition is identical in both paths: MPQA uses the
+prepared document partitions, AG News and Amazon draw a stratified 1,200-row
+validation set with `random_state=SEED`, and all inputs come from the CSV layout
+in `data/README.md`. See `DATA.md` for sources and split provenance.
+
 Code is distributed under the [MIT License](LICENSE). See
 [third-party notices](THIRD_PARTY_NOTICES.md) for dependency, model and dataset notices;
 those apply independently of this repository's licence.

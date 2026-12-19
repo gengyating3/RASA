@@ -148,3 +148,51 @@ class Protocol(unittest.TestCase):
                 export(root/'results')
                 self.assertEqual(len((root/'results'/'paired.csv').read_text().splitlines()),4)
                 self.assertEqual(len((root/'results'/'curves.csv').read_text().splitlines()),21)
+
+
+class NotebookParity(unittest.TestCase):
+    """Guard the public notebooks' sampling/split consistency with the shared src."""
+
+    def _all_notebook_text(self):
+        import json
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        return [(p, json.loads(p.read_text(encoding='utf8')))
+                for p in sorted((root / 'notebooks').glob('*.ipynb'))]
+
+    def test_no_chinese_comments(self):
+        import re
+        import json
+        for p, spec in self._all_notebook_text():
+            blob = json.dumps(spec, ensure_ascii=False)
+            self.assertFalse(re.search(r'[\u4e00-\u9fff]', blob),
+                             "Chinese text remains in %s" % p.name)
+
+    def test_validation_filename_unified(self):
+        import json
+        for p, spec in self._all_notebook_text():
+            blob = json.dumps(spec, ensure_ascii=False)
+            self.assertNotIn('validation.csv', p.name + blob,
+                             "Stale validation.csv in %s" % p.name)
+
+    def test_sample_rasa_empty_cluster_parity(self):
+        """Notebook sample_rasa must use the same empty-cluster guard as src."""
+        import json
+        for p, spec in self._all_notebook_text():
+            code = '\n'.join(''.join(c['source']) for c in spec['cells']
+                             if c['cell_type'] == 'code')
+            if 'def sample_rasa' not in code:
+                continue
+            self.assertIn('for cluster_id in np.unique(km.labels_):', p.name + code,
+                          "sample_rasa lacks unique-label loop in %s" % p.name)
+            self.assertIn('if len(members) == 0:', p.name + code,
+                          "sample_rasa lacks empty-cluster guard in %s" % p.name)
+            self.assertNotIn('for cluster_id in range(m):', p.name + code,
+                             "sample_rasa still uses range(m) in %s" % p.name)
+
+    def test_split_provenance_note_present(self):
+        import json
+        for p, spec in self._all_notebook_text():
+            blob = json.dumps(spec, ensure_ascii=False)
+            self.assertIn('Split provenance', blob,
+                          "Missing split provenance note in %s" % p.name)
