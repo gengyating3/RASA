@@ -1,34 +1,4 @@
-"""
-Control-variable ablation strategies of RASA.
-
-Every strategy is a variant of the SAME RASA acquisition rule; exactly ONE factor changes:
-  - REVERSE   : uncertainty weight direction 0.55 -> 0.25 (instead of 0.25 -> 0.55)
-  - FIXED     : uncertainty weight pinned to 0.40 across adaptive rounds
-  - NO_WARMUP : rounds 1-2 use the initial joint weights (stage=0) instead of ClUn warm-up
-  - MAXFALLBACK: invalid (all-zero) rows get uniform (max) entropy instead of U=0
-  - SEQPROB_* : probability estimator replaced by complete-label-sequence likelihood
-                (SeqProb variants use either the base ClUn rule or the RASA joint score)
-
-Injected into the notebook as a code cell. Expects host globals:
-  RA_WARMUP_ITERATIONS  (=3), RA_VALID_SCORE_EPS (=1e-8), SAMPLING_ITERATIONS (=10),
-  KMEANS_INIT, KMEANS_CENTROID_SEEDS, KMEANS_ALGORITHM
-and host functions:
-  sample_kmeans_representative(X, y, emb, n, seed)
-  sample_kmeans_representative_then_entropy(X, y, emb, n, seed)
-
-Contract:
-  - Cold start (iteration 0) unchanged: KMeans representative.
-  - Only the named factor changes; all else identical to sample_rasa.
-  - Per-cluster argmax of the score; selection returned in pool order.
-  - No seed selection and no fabricated values.
-  - Invalid-score counts are printed to stdout only. This CPU sampler never
-    writes files; per-event ``sampling_diagnostics.jsonl`` logs are produced
-    exclusively by the end-to-end archival notebooks, not by this module.
-
-For seqprob variants the caller injects an embedding method that returns
-(softmax probabilities over complete-label-sequence log-probs, encoder) as emb.
-Those probabilities sum to 1 for every row, so all rows are valid by construction.
-"""
+"""Schedule, score extraction and scaling variants from Section 5.4."""
 
 import numpy as np
 from sklearn.cluster import KMeans
@@ -81,13 +51,7 @@ def _uncertainty(raw_scores, n, fallback):
     fallback='uniform'  -> uniform treatment: invalid rows are given
                            entropy log(C) and min-max is taken over ALL rows.
                            This is the uniform-invalid ablation variant.
-    fallback='maxscore' -> maximum-score fallback (low-entropy fallback):
-                           an invalid all-zero score vector is treated as a
-                           near one-hot distribution (its maximum class score
-                           dominates), i.e. minimum entropy ~= 0, and min-max
-                           normalization is applied over ALL rows. This is the
-                           opposite of the uniform/max-entropy treatment and is
-                           distinct from RASA by the normalization range.
+    fallback='maxscore' -> zero entropy for invalid rows with full-pool scaling.
     """
     C = raw_scores.shape[1] if raw_scores.ndim == 2 else 1
     row_sum = raw_scores.sum(axis=1)
@@ -103,10 +67,6 @@ def _uncertainty(raw_scores, n, fallback):
         entropy[~valid] = np.log(C) if C > 0 else 0.0
         return _minmax(entropy), valid
     if fallback == "maxscore":
-        # Invalid rows: maximum-score / near one-hot => minimum entropy (~0),
-        # kept at the default 0.0. Normalize over ALL rows so that the emin is
-        # pulled to 0 by these rows, which raises low-entropy VALID candidates
-        # relative to RASA -- this is the mechanism that distinguishes the maximum-score fallback.
         entropy[~valid] = 0.0
         return _minmax(entropy), valid       # normalize over ALL rows
     if fallback == "zero":

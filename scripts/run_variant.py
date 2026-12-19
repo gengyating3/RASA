@@ -1,20 +1,6 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""Formal end-to-end Runner for every method with a released trainer notebook.
-
-Routing, checkpoint naming and seed/label-version metadata come from the ONE
-central registry ``src.experiments`` (shared with summarize.py and the tests).
-Default is a FULL run with 5 seeds (0-4). Checkpoints are written by the
-notebooks to ``results/`` - the same directory summarize.py reads.
-
-Usage
------
-    python scripts/run_variant.py rasa MPQA-I full 5
-    python scripts/run_variant.py random MPQA-I full 5
-    python scripts/run_variant.py promptal MPQA-I full 5
-    python scripts/run_variant.py mpqa_i_fixed_weight MPQA-I full 5
-    python scripts/run_variant.py --list
-"""
+"""Run one experiment through the shared training loop. Use --list for experiment keys."""
 import argparse
 import os
 import sys
@@ -32,7 +18,7 @@ from src.experiments import (  # noqa: E402
     exp_name, promptal_route, resolve, list_experiments,
 )
 
-os.environ.setdefault("HF_HOME", os.environ.get("HF_HOME", "~/.cache/huggingface"))
+os.environ.setdefault("HF_HOME", os.path.expanduser("~/.cache/huggingface"))
 os.environ.setdefault("TRANSFORMERS_OFFLINE", os.environ.get("TRANSFORMERS_OFFLINE", "0"))
 
 DATASET_DIRS = {
@@ -43,6 +29,7 @@ DATASET_DIRS = {
 # Backward-compatible short aliases -> canonical ExperimentSpec keys.
 # The canonical key still owns all routing/naming (no logic duplicated here).
 ALIASES = {
+    "mpqa_i_rasa": "rasa_mpqai",
     "fixed": "mpqa_i_fixed_weight",
     "reverse": "mpqa_i_reverse_schedule",
     "no_warmup": "mpqa_i_without_warmup",
@@ -85,15 +72,25 @@ def build_params(spec, dataset, mode, seeds, label_version=None):
     Exposed for tests that verify the SELECTED BRANCH (AFL_METHOD) rather than
     just the notebook filename.
     """
+    if dataset != spec.dataset and spec.key not in ("rasa","rep_clun","random","rep_un","rep_rep"):
+        raise ValueError("Select the experiment key for " + dataset)
+    if label_version and dataset != "MPQA-I":
+        raise ValueError("Label versions apply to MPQA-I only.")
+    if seeds < 1:
+        raise ValueError("A positive number of seeds is required.")
+    if seeds < 1 or mode not in ("smoke","full"):
+        raise ValueError("Use a positive seed count and smoke or full mode.")
+    if label_version=="n/a":
+        label_version=None
     smoke = mode == "smoke"
-    lv = label_version or spec.preprocessing
+    lv = (label_version or "original_mapping") if dataset=="MPQA-I" else "n/a"
     name = exp_name(dataset, spec.method, seeds, smoke=smoke, preprocessing=lv)
     afl = spec.afl_method
     if spec.notebook in ("mpqa_i_promptal_validity_aware", "mpqa_i_promptal_adapted",
                          "agnews_promptal_adapted"):
         afl = promptal_route(spec.notebook)
     params = dict(
-        RUNTIME_TYPE="CONDA",
+        METHOD_KEY=spec.method,
         EXPERIMENT_NAME=name,
         DATASET_NAME=dataset,
         BASE_MODEL="FLAN-T5",
@@ -102,7 +99,7 @@ def build_params(spec, dataset, mode, seeds, label_version=None):
         NUMBER_OF_SAMPLES_PER_ITERATION=(3 if smoke else 10),
         REPEAT_SAMPLING=(1 if smoke else seeds),
         STORE_RESULTS=["eval_main_metric"],
-        RA_WARMUP_ITERATIONS=(1 if smoke else 3),
+        RA_WARMUP_ITERATIONS=3,
         MPQA_I_LABEL_VERSION=("n/a" if lv == "n/a" else lv),
     )
     if spec.abl_variant:
@@ -130,7 +127,12 @@ def main(argv=None):
     if not args.name or not args.dataset:
         ap.error("name and dataset are required (or use --list)")
 
-    spec = resolve(ALIASES.get(args.name, args.name))
+    key = ALIASES.get(args.name, args.name)
+    if args.dataset=="AGNEWS" and args.name in ("fixed","reverse","no_warmup","promptal","cfp_al","random","rep_un","rep_rep"):
+        key="agnews_"+key.removeprefix("mpqa_i_")
+    if args.dataset=="MPQA-P" and args.name in ("fixed","reverse","no_warmup"):
+        key="mpqa_p_"+key.removeprefix("mpqa_i_")
+    spec = resolve(key)
     if not spec.trainer:
         raise SystemExit("%s is SAMPLER-ONLY (no full training entry). "
                          "Use scripts/run_method.py for the sampler." % args.name)
@@ -144,17 +146,8 @@ def main(argv=None):
                  params["MPQA_I_LABEL_VERSION"], spec.notebook))
         return
 
-    nbpath = os.path.join(NB, spec.notebook + ".ipynb")
-    if not os.path.exists(nbpath):
-        raise SystemExit("Notebook not found: %s" % nbpath)
-    out = os.path.join(OUT, name + "_" + spec.notebook)
-    import papermill as pm
-    print("RUN %s -> %s" % (name, out), flush=True)
-    t0 = time.time()
-    pm.execute_notebook(nbpath, out, parameters=params, kernel_name="python3")
-    print("DONE %s in %.1fs" % (name, time.time() - t0), flush=True)
-    print("Checkpoint expected at %s/%s_checkpoint.json"
-          % (RESULTS, name), flush=True)
+    from src.training import run
+    print(run(params))
 
 
 if __name__ == "__main__":

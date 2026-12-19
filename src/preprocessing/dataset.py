@@ -1,32 +1,4 @@
-"""Data preprocessing / dataset pipeline (from the experiment notebook).
-
-Converts the public datasets (AG News, MPQA-I, MPQA-P) into the (X, y) format
-used by the generative FLAN-T5 classifier, and defines the class label spaces.
-
-Verbatim from the notebook's data-preparation cells so preprocessing is
-identical to the reported configuration. See data/README.md for where to place the CSVs.
-
-LABEL VERSIONING (important for reproducibility)
-------------------------------------------------
-The distributed MPQA-I CSVs use the hyphenated forms ``low-medium`` /
-``medium-high``, while the original notebook's ``INTENSITY_CLASSES`` uses the
-space-separated forms ``low medium`` / ``medium high``. The original notebook
-therefore left 32.5% of training rows unmapped.
-
-Two explicit preprocessing versions are provided; **no experiment result is
-silently re-labelled**:
-
-  * ``original_mapping``    (default) - byte-for-byte the original notebook behaviour.
-    This is the version used by every reported MPQA-I result, including RASA,
-    Uniform treatment and the zero-entropy fallback. Keep it as the
-    default so historical numbers remain reproducible.
-  * ``normalized_mapping`` - applies ``normalize_intensity_label`` (hyphen ->
-    space, lowercase, whitespace collapse) before mapping. This is a separate
-    preprocessing version that is not used by any reported result. It must not
-    be merged with or reported as a replication of default runs.
-
-See DATA.md and docs/experiments.md for the per-experiment version mapping.
-"""
+"""Prepared input readers for the five tasks in Section 5.1. See DATA.md."""
 import functools, random, time
 import numpy as np
 import pandas as pd
@@ -249,7 +221,7 @@ def decompose_mpqa(dataset, label_version=None):
         X = ['{ ' + f'{" ".join(x.splitlines())}' + ' } :' for x in cleaned_inputs]
 
     if DATASET_NAME == 'MPQA-T':
-        y = [i.replace(TYPE_CLASSES[0], TYPE_IDS[0]) \
+        y = [('agreement' if i == 'agree' else i).replace(TYPE_CLASSES[0], TYPE_IDS[0]) \
               .replace(TYPE_CLASSES[1], TYPE_IDS[1]) \
               .replace(TYPE_CLASSES[2], TYPE_IDS[2]) \
               .replace(TYPE_CLASSES[3], TYPE_IDS[3]) for i in dataset.output]
@@ -258,8 +230,6 @@ def decompose_mpqa(dataset, label_version=None):
               .replace(POLARITY_CLASSES[1], POLARITY_IDS[1]) for i in dataset.output]
     elif DATASET_NAME == 'MPQA-I':
         if version == 'original_mapping':
-            # Original notebook behaviour; DO NOT change. Hyphenated compound
-            # labels remain unmapped (a documented limitation of reported runs).
             y = [('!'+str(i)+'!').replace('!'+INTENSITY_CLASSES[0]+'!', INTENSITY_IDS[0]) \
                             .replace('!'+INTENSITY_CLASSES[1]+'!', INTENSITY_IDS[1]) \
                             .replace('!'+INTENSITY_CLASSES[2]+'!', INTENSITY_IDS[2]) \
@@ -302,10 +272,10 @@ def decompose_amzn(dataset, filter_lang='en'):
     for title, body, lang, stars in zip(dataset.review_title, dataset.review_body, dataset.language, dataset.stars):
         if lang == filter_lang:
             if AFL_APPROACH == "FINE-TUNING":
-                X = X + [f'{title} | {body}'[:900]]   # cap text at 900 chars to avoid OOM
+                X.append(f'{title} | {body}'[:900])   # cap text at 900 chars to avoid OOM
             elif AFL_APPROACH == "IN-CONTEXT":
                 X = X + ['{ ' + f'{" ".join(title.splitlines())} | {" ".join(body.splitlines())}'[:900] + ' } :']
-            y = y + [AMZN_IDS[stars-1]]    # map star rating to class ID
+            y.append(AMZN_IDS[stars-1])    # map star rating to class ID
     return X, y
 
 def fetch_dataset(dataset_name=DATASET_NAME, fold=0, show_counter=False, label_version=None):

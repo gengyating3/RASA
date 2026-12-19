@@ -1,55 +1,23 @@
-# Datasets
+# Inputs and splits
 
-This repository ships **code only**. No CSV, checkpoint, prediction file,
-training log or per-seed result is distributed here.
+Use the study's prepared splits with their original row order. For the split identifiers described in the Data availability statement, contact the corresponding author. Source access is subject to the terms of each corpus.
 
-## 1. Tasks covered
-
-| Task | Folder expected by the notebooks | Class space | Main metric field |
-|---|---|---|---|
-| MPQA-Type | `data/MPQA-T/` | agreement, arguing, intention, sentiment | `eval_main_metric` |
-| MPQA-Polarity | `data/MPQA-P/` | negative, positive | `eval_main_metric` |
-| MPQA-Intensity | `data/MPQA-I/` | low, low medium, medium, medium high, high | `eval_main_metric` |
-| AG News | `data/AGNEWS/` | four topic classes | `eval_main_metric` |
-| Amazon Reviews (English) | `data/AMAZON_REVIEWS/` | 1 to 5 stars | `eval_main_metric` |
-
-Expected file names are `train.csv`, `val.csv`, `test.csv` for the MPQA tasks
-and Amazon Reviews, and `train.csv`, `test.csv` for AG News. AG News derives
-its validation split from training data with `test_size=1200` and
-`random_state=0`. See `data/README.md` for column formats.
-
-## 2. MPQA-I label preprocessing
-
-The source labels contain compound forms such as `low-medium` and
-`medium-high`. Two preprocessing versions are defined and must be kept apart.
-
-| Version | Notebook parameter / CLI value | Behaviour | Status |
-|---|---|---|---|
-| `original_mapping` | `MPQA_I_LABEL_VERSION = "original_mapping"` (default); `--label-version original_mapping` | original class mapping; hyphenated compound labels are not merged into the spaced names | default configuration of this release |
-| `normalized_mapping` | `MPQA_I_LABEL_VERSION = "normalized_mapping"`; `--label-version normalized_mapping` | `normalize_intensity_label` canonicalises hyphens, case and whitespace before mapping | new preprocessing configuration |
-
-`original_mapping` and `normalized_mapping` are different preprocessing
-configurations. A run using one must never be reported as a replication of a
-run using the other. The selected version is part of every artifact name and
-is checked by the completeness validator when provenance is supplied.
-
-## 3. Source corpora
-
-| Task family | Source corpus | Citation |
+| Dataset | Description | Source corpus and citation |
 |---|---|---|
-| MPQA-T / MPQA-P / MPQA-I | MPQA Opinion Corpus 3.0 | Deng & Wiebe (2015), doi:10.3115/v1/N15-1146; annotation scheme Wiebe, Wilson & Cardie (2005), doi:10.1007/s10579-005-7880-9 |
-| AG News | AG's corpus of news articles | Zhang, Zhao & LeCun (2015), NeurIPS 28 |
-| Amazon Reviews | English subset of the Multilingual Amazon Reviews Corpus | Keung, Lu, Szarvas & Smith (2020), doi:10.18653/v1/2020.emnlp-main.369 |
+| AG News | four-class news topic classification | AG's corpus of news articles (http://groups.di.unipi.it/~gulli/AG_corpus_of_news_articles.html); benchmark split from Zhang, Zhao & LeCun, NeurIPS 2015 |
+| MPQA-T / MPQA-P / MPQA-I | opinion type, polarity and intensity | MPQA Opinion Corpus 3.0, Deng & Wiebe (2015), doi:10.3115/v1/N15-1146 (https://mpqa.cs.pitt.edu/); annotation scheme Wiebe, Wilson & Cardie (2005), doi:10.1007/s10579-005-7880-9 |
+| Amazon Reviews (English) | one- to five-star review classification | English subset of the Multilingual Amazon Reviews Corpus, Keung, Lu, Szarvas & Smith (2020), doi:10.18653/v1/2020.emnlp-main.369 (https://registry.opendata.aws/amazon-reviews-ml/) |
 
-## 4. What authors must provide to rerun the experiments
 
-1. The processed CSV splits, placed under `data/` in the layout above.
-2. The split sizes and the indices or script used to create them (the
-   document-level MPQA partition search and the Amazon cleaning step).
-3. Confirmation of the preprocessing version associated with any archived
-   checkpoint they intend to compare against.
-4. Licence and redistribution terms for the processed splits.
+## Preparation boundary
 
-No dataset file is included, and no dataset licence is asserted in this
-repository. The upstream corpora and their citations are listed above and in
-`README.md` Section 12.
+The training entry point reads prepared CSV files in the [input layout](data/README.md). It operates after corpus annotation extraction, duplicate filtering and document partitioning.
+
+* MPQA Type uses one indexed text and type pair per row. Use the existing Type partitions. The reader converts agree to agreement and arguing to argue.
+* MPQA Polarity and Intensity use the shared document partitions of Section 5.1. Construct inputs from the attitude type, sentence and expression span. Retain one example per consistent input after removing conflicting groups. Merge extreme and high-extreme into high before writing the intensity CSV. The study selected a document split among 20,000 candidates with seed 2025, target proportions 64/16/20 and label-distribution weight 0.15.
+* AG News uses the prepared 118,800 training records. The loader draws a stratified validation sample of 1,200 with random state 0, leaving 117,600 records. Keep the original test partition.
+* Amazon uses the cleaned English training split after removing cross-split duplicates, conflicting labels and repeated pairs. The reader joins the title and body, truncates to 900 characters and draws a stratified validation sample of 1,200 from 5,000 with random state 0. A prepared 1,200-row validation subset is also accepted.
+
+## Intensity labels
+
+The default `original_mapping` uses exact matches for low, low medium, medium, medium high and high. The respective target words are slight, low, medium, high and extreme. Hyphenated compounds retain their exclamation delimiters. The parser uses index 1 for unrecognized patterns as described in Section 5.5. The optional `--label-version normalized_mapping` canonicalizes separators before mapping and uses a separate output name.

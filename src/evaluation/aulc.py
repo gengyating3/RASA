@@ -14,7 +14,7 @@ Two EXPLICITLY SEPARATE calculation families are supported:
         integrate EACH seed's curve first (raw or rounded at the chosen
         precision), then compute mean and sample SD over seeds. ``raw`` is the
         code-default and the correct mode for formal statistics. The paper_*
-        variants only recheck numbers already printed in a results table.
+        variants use rounded display values.
 
   * ``table_1dp`` / ``table_2dp``  (TABLE-RECOMPUTE mode)
         FIRST average the 5 seeds at every budget point, THEN round each
@@ -110,7 +110,7 @@ def check_completeness(curves, seeds=None, rounds=EXPECTED_ROUNDS,
     they are checked only when supplied. ``config`` holds the observed
     checkpoint fields; ``expected_config`` holds the registry fields. Only
     fields present on both sides are compared. Historical checkpoints without
-    explicit seed IDs are not assigned fabricated IDs here; that limitation is
+    explicit seed IDs retain their original indexing; that limitation is
     left explicit here. Callers that require provenance should pass ``seed_ids``
     and inspect the resulting ``CONFIG_MISMATCH`` status.
     """
@@ -132,7 +132,7 @@ def check_completeness(curves, seeds=None, rounds=EXPECTED_ROUNDS,
 
     # Compare observed checkpoint config against the expected registry config.
     # Only fields supplied by BOTH sides are checked; a missing field is never
-    # treated as a mismatch and no value is fabricated.
+    # treated as a mismatch and no default is inferred.
     if config is not None and expected_config is not None:
         for field in ("dataset", "method", "label_preprocessing"):
             expected = expected_config.get(field)

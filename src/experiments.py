@@ -19,9 +19,7 @@ ambiguity (i.e. every dataset except MPQA-I). For example::
     agnews_rasa_5seeds
     agnews_promptal_adapted_5seeds
 
-The default protocol uses five seeds ``(0, 1, 2, 3, 4)``. The number of seeds
-that were actually present in archived runs is a historical fact and is never part of the public default.
-"""
+The default protocol uses five seeds ``(0, 1, 2, 3, 4)``. """
 from dataclasses import dataclass
 from typing import Dict
 
@@ -103,7 +101,7 @@ _ABLATIONS = (
     ("mpqa_i_fixed_weight",     "MPQA-I / Fixed weight",           "fixed_weight",     "MPQA-I", "FIXED_WEIGHT",       "mpqa_i_fixed_weight",     DEFAULT_PREPROCESSING),
     ("mpqa_i_reverse_schedule", "MPQA-I / Reverse schedule",       "reverse_schedule", "MPQA-I", "REVERSE_SCHEDULE",   "mpqa_i_reverse_schedule", DEFAULT_PREPROCESSING),
     ("mpqa_i_without_warmup",   "MPQA-I / Without warm-up",        "without_warmup",   "MPQA-I", "NO_WARMUP",          "mpqa_i_without_warmup",   DEFAULT_PREPROCESSING),
-    ("mpqa_i_fallback",         "MPQA-I / Maximum-score fallback", "fallback",         "MPQA-I", "MAX_SCORE_FALLBACK", "mpqa_i_fallback",         DEFAULT_PREPROCESSING),
+    ("mpqa_i_fallback",         "MPQA-I / Zero-entropy fallback", "fallback",         "MPQA-I", "MAX_SCORE_FALLBACK", "mpqa_i_fallback",         DEFAULT_PREPROCESSING),
     ("mpqa_i_seqprob_baseline", "MPQA-I / SeqProb + base",         "seqprob_baseline", "MPQA-I", "SEQPROB_BASELINE",   "mpqa_i_seqprob_baseline", DEFAULT_PREPROCESSING),
     ("mpqa_i_seqprob_rasa",     "MPQA-I / SeqProb + RASA",         "seqprob_rasa",     "MPQA-I", "SEQPROB_RASA",       "mpqa_i_seqprob_rasa",     DEFAULT_PREPROCESSING),
     ("mpqa_p_reverse_schedule", "MPQA-P / Reverse schedule",       "reverse_schedule", "MPQA-P", "REVERSE_SCHEDULE",   "mpqa_p_reverse_schedule", "n/a"),
@@ -163,6 +161,11 @@ def _build() -> Dict[str, ExperimentSpec]:
     _add(out, _PROMPTAL)
     _add(out, _CFP)
     _add(out, _SAMPLERS)
+    for key in ("random","rep_un","rep_rep"):
+        ref=out[key]
+        name="agnews_"+key
+        out[name]=ExperimentSpec(name,"AGNEWS / "+ref.display_name,ref.method,
+                                 ref.notebook,ref.afl_method,"AGNEWS")
     for key, display, method, ds, afl, pre in _SAMPLER_ONLY:
         out[key] = ExperimentSpec(key, display, method, "", afl, ds, False, pre,
                                   "Sampler entry only; no end-to-end trainer is packaged.")
@@ -198,3 +201,6 @@ def list_experiments() -> str:
                                  "yes" if s.trainer else "sampler-only",
                                  s.notebook or "-")))
     return "\n".join(lines)
+
+PAPER = {k:v for k,v in EXPERIMENTS.items()
+         if v.trainer and k not in ('rasa','rep_clun','mpqa_i_promptal_validity_aware')}

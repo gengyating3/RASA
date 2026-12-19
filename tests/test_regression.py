@@ -1,10 +1,4 @@
-"""Regression tests for the code-audit fixes (run/reproduce method consistency).
-
-All tests are CPU-only and use deterministic mock data. No GPU, no model
-download, no checkpoint and no real dataset is required. Run from the repo root:
-
-    python -m unittest discover -s tests -v
-"""
+"""Regression tests for acquisition and runner behavior."""
 import os
 import sys
 import unittest
@@ -160,6 +154,42 @@ class TestAulcBudgetProvenance(unittest.TestCase):
         status, reasons = E.check_completeness(self._curves())
         self.assertEqual(status, "COMPLETE")
         self.assertEqual(reasons, [])
+
+
+class TestPromptALWarmupSchedule(unittest.TestCase):
+    """Paper: two ClUn warm-up rounds at t=1,2; joint PromptAL rule from t=3."""
+
+    def setUp(self):
+        rng = np.random.RandomState(7)
+        self.ids = list(range(40))
+        self.scores = rng.rand(40, 5)
+        self.scores /= self.scores.sum(axis=1, keepdims=True)
+        self.encoder = rng.rand(40, 8)
+
+    def _entry(self):
+        return registry.get_entry("promptal")
+
+    def test_warmup_rounds_are_exactly_two(self):
+        """t=1 and t=2 delegate to ClUn; t=3 onward uses PromptAL itself."""
+        seen = {"iters": []}
+        original = PA.sample_promptal_adapted
+
+        def spy(X, y, emb, m, **kw):
+            seen["iters"].append(kw.get("iteration"))
+            seen["threshold"] = kw.get("warmup_iterations")
+            return original(X, y, emb, m, **kw)
+
+        PA.sample_promptal_adapted = spy
+        try:
+            entry = self._entry()
+            for t in (1, 2, 3, 4):
+                entry(self.ids, self.ids, self.scores, self.encoder, self.ids, 10,
+                      seed=0, iteration=t)
+        finally:
+            PA.sample_promptal_adapted = original
+        self.assertEqual(seen["iters"], [1, 2, 3, 4])
+        # threshold 3 with iteration < 3 -> warm-up at t=1,2 only.
+        self.assertEqual(seen["threshold"], 3)
 
 
 if __name__ == "__main__":

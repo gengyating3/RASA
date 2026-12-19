@@ -15,8 +15,8 @@ Missing files are never silently skipped-with-zero or estimated.
 
 Reporting modes (two EXPLICITLY different families)
   --mode raw         per-seed unrounded AULC -> mean+-SD  (FORMAL result)
-  --mode paper_1dp   per-seed AULC rounded to 1dp -> mean+-SD (table recheck)
-  --mode paper_2dp   per-seed AULC rounded to 2dp -> mean+-SD (table recheck)
+  --mode paper_1dp   per-seed AULC rounded to 1dp -> mean+-SD (rounded per-seed summary)
+  --mode paper_2dp   per-seed AULC rounded to 2dp -> mean+-SD (rounded per-seed summary)
   --mode table_1dp   budget-means rounded to 1dp, THEN integrate -> 2dp (cross-check)
   --mode table_2dp   budget-means rounded to 2dp, THEN integrate -> 2dp (cross-check)
 
@@ -38,7 +38,7 @@ from aulc import (  # noqa: E402
     aulc_30_100, aulc_full_legacy, mean_sd, fmt_pm, resolve_precision,
     is_table_mode, table_aulc,
 )
-from src.experiments import EXPERIMENTS  # noqa: E402
+from src.experiments import PAPER as EXPERIMENTS  # noqa: E402
 
 
 def group_of(key):
@@ -51,7 +51,7 @@ def group_of(key):
     if "_fixed" in key or "_reverse" in key or "_without_warmup" in key or \
        "_fallback" in key or "_seqprob" in key or "_uniform" in key or key in ("uniform",):
         return "ablations"
-    return "other"
+    return "baselines"
 
 
 def find_checkpoint(spec, results_dir):
@@ -76,7 +76,7 @@ def summarize_one(spec, results_dir, mode, precision, table_precision, nd):
     curves = load_seed_curves(path, seeds=SEEDS)
     # Provenance: pass explicit seed IDs and the registry's expected config.
     # Observed config is read from the checkpoint when present; when absent no
-    # field is fabricated, so historical checkpoints still validate as before.
+    # additional fields are inferred.
     expected_config = {
         "dataset": spec.dataset,
         "method": spec.method,
@@ -122,7 +122,7 @@ def main(argv=None):
     ap.add_argument("--mode", choices=("raw", "paper_1dp", "paper_2dp",
                                        "table_1dp", "table_2dp"), default="raw")
     ap.add_argument("--nd", type=int, default=2, help="decimal places for mean+-SD display")
-    ap.add_argument("--group", choices=("all", "main", "ablations", "promptal", "cfp_al"), default="all")
+    ap.add_argument("--group", choices=("all", "main", "baselines", "ablations", "promptal", "cfp_al"), default="all")
     ap.add_argument("--results-dir", default=os.path.join(BASE, "results"))
     ap.add_argument("--strict", action="store_true",
                     help="exit non-zero if any run is MISSING / INCOMPLETE / INVALID / CONFIG_MISMATCH")
@@ -146,9 +146,9 @@ def main(argv=None):
     for r in rows:
         print(" | ".join(r[i].ljust(w[i]) for i in range(5)))
     print("\nAULC_40_100 = trapz(K=40..100, dx=10)/60 ; AULC_30_100 = trapz(K=30..100, dx=10)/70")
-    print("AULC_full = legacy/provenance only. SD = sample (ddof=1) over seeds 0-4.")
+    print("AULC_full = K=10..100 (Eq. 27). SD = sample (ddof=1) over seeds 0-4.")
     if is_table_mode(args.mode):
-        print("Mode=%s (budget-means rounded to %d dp, THEN integrated, final 2 dp; CROSS-CHECK only)."
+        print("Mode=%s (budget-means rounded to %d dp, THEN integrated, final 2 dp; displayed means)."
               % (args.mode, table_precision))
     else:
         print("Mode=%s (per-seed rounding: %s). INCOMPLETE/MISSING runs are excluded."

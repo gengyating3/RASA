@@ -160,7 +160,21 @@ def _ra_minmax(values, mask=None):
         result[active] = (values[active] - lo) / (hi - lo)
     return result
 
-def sample_rasa(X, y, emb, number_of_samples, seed=0, iteration=1):
+def replay(labels, proximity, entropy, valid, weight, n_classes):
+    """Count cluster winners that change with the same scores, groups and tie order."""
+    def winners(u):
+        score=(1-weight)*proximity+weight*u
+        groups=[np.flatnonzero(labels==g) for g in np.unique(labels)]
+        return np.array([i[np.argmax(score[i])] for i in groups])
+    original=winners(_ra_minmax(entropy,valid))
+    zero=winners(_ra_minmax(np.where(valid,entropy,0.)))
+    uniform=winners(_ra_minmax(np.where(valid,entropy,np.log(n_classes))))
+    return dict(zero_changes=int(np.sum(zero!=original)),
+                valid_pair_changes=int(np.sum((zero!=original)&valid[zero]&valid[original])),
+                uniform_changes=int(np.sum(uniform!=original)))
+
+
+def sample_rasa(X, y, emb, number_of_samples, seed=0, iteration=1, trace=None):
     if not isinstance(emb, tuple) or len(emb) != 2:
         raise ValueError('RASA expects (class_scores, encoder_embeddings).')
 
@@ -200,6 +214,9 @@ def sample_rasa(X, y, emb, number_of_samples, seed=0, iteration=1):
     )
     w_representative = 1.0 - w_uncertainty
     hybrid = w_representative * representativeness + w_uncertainty * uncertainty
+    if trace is not None:
+        trace.update(replay(km.labels_,representativeness,entropy,valid,
+                            w_uncertainty,raw_scores.shape[1]))
 
     selected = []
     for cluster_id in np.unique(km.labels_):

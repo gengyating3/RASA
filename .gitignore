@@ -1,21 +1,12 @@
-# Python
 __pycache__/
 *.py[cod]
 .venv/
 .ipynb_checkpoints/
-
-# Experiment outputs (results are distributed separately, not shipped)
 outputs/
 models/
 results/
 *.log
 *_checkpoint.json
-
-# Data (public datasets are fetched separately; see data/README.md)
-data/AGNEWS/*.csv
-data/MPQA-I/*.csv
-data/MPQA-P/*.csv
-
-# OS / editor
+data/**/*.csv
 .DS_Store
 *.swp

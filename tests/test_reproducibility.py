@@ -35,7 +35,7 @@ class TestNaming(unittest.TestCase):
     def test_default_protocol_is_five_seeds(self):
         self.assertEqual(tuple(SEEDS), (0, 1, 2, 3, 4))
 
-    def test_no_historical_seed_metadata_is_fabricated(self):
+    def test_optional_seed_metadata(self):
         for spec in EXPERIMENTS.values():
             self.assertFalse(hasattr(spec, "historical_seeds"))
 

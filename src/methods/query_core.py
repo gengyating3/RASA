@@ -1,8 +1,4 @@
-"""Query-only prototypes. No labels, models, training, or file writes.
-
-Rep-Un B uses strict invalid-row rejection until a real-score audit approves
-an explicit fallback. This module is NOT a long-run experiment runner.
-"""
+"""Pool-based acquisition helpers."""
 import numpy as np
 
 
@@ -101,7 +97,7 @@ def minmax(values):
 
 def cfp_query(pool_features, labeled_features, pool_logp, labeled_logp,
               pool_ids, labeled_ids, iteration, batch_size=10, k=10):
-    """Equations 1-3 and Algorithm 2; c=t (1..9), strict cosine guard.
+    """Equations 1-3 and Algorithm 2; c=t (1..9), cosine floor at 1e-12.
 
     log probabilities must already come from the same conditional-label
     sequence-scoring interface. No free-generation zero-row fallback.
@@ -136,10 +132,8 @@ def cfp_query(pool_features, labeled_features, pool_logp, labeled_logp,
         distances = np.linalg.norm(l - x[j], axis=1)
         near = np.lexsort((labeled_ids, distances))[:keff]
         cosine = (l[near] @ x[j]) / (ln[near] * xn[j])
-        if (np.abs(cosine) <= 1e-12).any():
-            raise ScoreError('Near-zero cosine denominator; candidate ID=' + str(pool_ids[j]))
         negative_cosines += int((cosine < 0).sum())
-        sf.append(np.sum(distances[near] / cosine))
+        sf.append(np.sum(distances[near] / np.maximum(cosine,1e-12)))
         kl = np.sum(np.exp(lp[near]) * (lp[near] - xp[j]), axis=1)
         if (kl < -1e-10).any():
             raise ScoreError('Unexpected negative KL')

@@ -62,8 +62,8 @@ def get_embedding_seqprob(
     device = next(model.parameters()).device
     encoder_parts = []
     with torch.no_grad():
-        for start in range(0, len(X), bs):
-            batch = X[start:start + bs]
+        for start in range(0, len(X), 64):
+            batch = X[start:start + 64]
             encoder_parts.append(_encode_mean_pool(batch, model, tok, device).cpu().numpy())
     encoder = np.concatenate(encoder_parts, axis=0) if encoder_parts else np.empty((0, 0))
 
@@ -84,12 +84,12 @@ def get_embedding_seqprob(
 
 
 def _encode_mean_pool(texts, model, tok, device):
-    """Mean-pool final encoder hidden state over non-pad tokens."""
+    """Mean-pool final encoder hidden state over the padded width with the non-pad count as divisor."""
     inputs = tok(list(texts), padding=True, truncation=True, return_tensors="pt").to(device)
     attn = inputs["attention_mask"]
     out = model.encoder(input_ids=inputs["input_ids"], attention_mask=attn, return_dict=True)
     hidden = out.last_hidden_state
     mask = attn.unsqueeze(-1).expand(hidden.size()).float()
-    summed = torch.sum(hidden * mask, dim=1)
+    summed = torch.sum(hidden, dim=1)
     counts = torch.clamp(mask.sum(dim=1), min=1e-9)
     return summed / counts

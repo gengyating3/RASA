@@ -1,29 +1,4 @@
-"""
-PromptAL (adapted) acquisition function adapted to FLAN-T5 generative classifier.
-Formula (PromptAL, KBS 2025, Eq.9):
-    S(x) = lambda * U(x) + (1-lambda) * D(x),  lambda = 0.9
-
-Adaptation notes:
-- U(x): Shannon entropy of the (optionally validity-filtered) class-score vector.
-        The existing extractor emits an ALL-ZERO row when FLAN-T5 fails to
-        generate a valid class token => invalid score.
-- D(x): local diversity = mean Euclidean distance to the k' nearest LABELED
-        samples in the encoder feature space (PromptAL k' = 10).
-- Global diversity: K-means clustering into m clusters; within each cluster the
-        sample with max S(x) is selected (matches PromptAL's "one per cluster").
-
-Two variants:
-- variant="adapted" (default main comparison): invalid (all-zero) rows are
-        treated as UNIFORM distribution => maximum entropy, so they can be
-        selected. This mirrors a plain entropy-based method with no validity
-        handling and is the faithful "PromptAL (adapted)" baseline.
-- variant="validity_aware": invalid rows get U=0 (excluded from uncertainty-driven
-        selection), matching RASA's validity-aware filtering. Fairness control.
-
-Warm-up: first RA_WARMUP_ITERATIONS rounds delegate to ClUn (paper baseline),
-consistent with RASA so the ONLY difference between methods is the acquisition
-rule from iteration >= warmup onward.
-"""
+"""PromptAL-style ranking using the ten nearest remaining pool neighbors and cluster quotas."""
 
 import numpy as np
 from sklearn.cluster import KMeans
@@ -31,29 +6,13 @@ from sklearn.neighbors import NearestNeighbors
 
 
 def _knn_mean_dist(enc, k, chunk=2000):
-    """Mean Euclidean distance to k nearest neighbours, memory-safe.
-    For n>>d this is O(n*d) workspace via NearestNeighbors (ball/kd tree or
-    chunked brute force), avoiding the n*n*d pairwise matrix entirely.
-    Falls back to explicit chunked computation if NearestNeighbors fails.
-    """
-    n = enc.shape[0]
-    kk = min(int(k), max(1, n - 1))  # exclude self
-    try:
-        nn = NearestNeighbors(n_neighbors=kk + 1, algorithm="auto").fit(enc)
-        dist, _ = nn.kneighbors(enc, n_neighbors=kk + 1)
-        # dist[:,0] is self (~0); average the k real neighbours
-        return dist[:, 1:kk + 1].mean(axis=1)
-    except Exception:
-        # Pure-numpy chunked brute force: build n x chunk blocks only.
-        out = np.empty(n, dtype=np.float64)
-        for s in range(0, n, chunk):
-            e = min(s + chunk, n)
-            blk = enc[s:e]
-            d2 = ((blk[:, None, :] - enc[None, :, :]) ** 2).sum(axis=2)
-            np.fill_diagonal(d2, np.inf)
-            part = np.partition(d2, kk - 1, axis=1)[:, :kk]
-            out[s:e] = np.sqrt(part).mean(axis=1)
-        return out
+    """Drop the first distance and average the next k in bounded blocks."""
+    kk = min(k, len(enc)-1)
+    if kk<1:
+        return np.zeros(len(enc))
+    model = NearestNeighbors(n_neighbors=kk+1).fit(enc)
+    return np.concatenate([model.kneighbors(enc[j:j+chunk])[0][:,1:].mean(axis=1)
+                           for j in range(0,len(enc),chunk)])
 
 
 def _minmax(values, mask=None):

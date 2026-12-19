@@ -1,18 +1,4 @@
-"""Method registry for the released RASA implementations.
-
-Every entry points to a real implementation in this repository. Methods whose
-original source could not be confirmed are listed in ``UNAVAILABLE_SOURCES``
-instead of being invented. ``scripts/run_method.py`` imports this registry so
-method names cannot drift from the sampler implementations.
-
-Usage (from the repository root):
-    python -c "from src.methods.registry import list_methods; print(list_methods())"
-    python scripts/run_method.py --list
-    python scripts/run_method.py --method rasa --dataset MPQA-I --seeds 0,1,2,3,4
-
-For full GPU training use ``scripts/run_variant.py``; its method table shares
-the same vocabulary as this registry.
-"""
+"""Single-batch sampler examples. For training use scripts/run_variant.py."""
 from dataclasses import dataclass
 from typing import Callable, Dict, Optional, Tuple
 
@@ -92,7 +78,7 @@ def _specs() -> Tuple[MethodSpec, ...]:
                    "released implementation", "sample_ablation_variant[uniform]",
                    "notebooks/mpqa_i_uniform_treatment.ipynb",
                    "CPU sampler entry; end-to-end trainer is registered as mpqa_i_uniform_treatment."),
-        MethodSpec("maxfallback", "Maximum-score fallback", "sampler",
+        MethodSpec("maxfallback", "Zero-entropy fallback", "sampler",
                    "src/methods/ablations.py", "released implementation",
                    "sample_ablation_variant[maxfallback]",
                    "notebooks/mpqa_i_fallback.ipynb", ""),
@@ -108,12 +94,6 @@ def _specs() -> Tuple[MethodSpec, ...]:
 
 
 SPECS: Dict[str, MethodSpec] = {s.key: s for s in _specs()}
-
-# Sources that could not be confirmed; no implementation is invented for them.
-UNAVAILABLE_SOURCES = (
-    "Per-dataset checkpoint-level raw traces (intentionally not shipped).",
-)
-
 
 def list_methods() -> str:
     lines = ["key | display name | kind | source | trainer notebook"]
@@ -150,12 +130,12 @@ def get_entry(key: str) -> Callable:
         return lambda X, y, scores, encoder, ids, m, seed=0, iteration=1: \
             R.sample_kmeans_representative(X, y, encoder, m, seed)
     if key == "promptal":
-        # The adapted entry shares RASA's ClUn warm-up so the ONLY difference
-        # from RASA is the acquisition rule from iteration >= warmup onward.
+        # Two ClUn warm-up rounds at t=1,2 (t=0 is the shared cold start);
+        # warmup_iterations is a threshold, so 3 yields iterations 1 and 2.
         return lambda X, y, scores, encoder, ids, m, seed=0, iteration=1: \
             PA.sample_promptal_adapted(
                 X, y, (scores, encoder), m, seed=seed, iteration=iteration,
-                clun_fn=R.sample_kmeans_representative_then_entropy)
+                warmup_iterations=3, clun_fn=R.sample_kmeans_representative_then_entropy)
     if key == "cfp_al":
         def cfp_entry(X, y, scores, encoder, ids, m, seed=0, iteration=1,
                       labeled_ids=None, labeled_features=None, labeled_logp=None):
