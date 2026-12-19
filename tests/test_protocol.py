@@ -1,3 +1,4 @@
+import json
 import unittest
 from contextlib import redirect_stdout
 from io import StringIO
@@ -44,6 +45,38 @@ class Protocol(unittest.TestCase):
             np.array([[0,3,1],[0,7,3]]),[3,4])
         np.testing.assert_allclose(scores,[[.5,.5],[0,0]])
 
+    def test_cfp_diagnostics_are_json_serialisable(self):
+        """Per-round result and checkpoint payloads must survive JSON writing."""
+        from src.training import _json_default
+
+        rng = np.random.RandomState(7)
+        n = 40
+        h = rng.randn(n, 6)
+        p = rng.dirichlet(np.ones(5), n)
+        pool = list(range(n))
+        labeled = []
+        with threadpool_limits(limits=1), redirect_stdout(StringIO()):
+            for t in range(2):
+                def encode(ids, kind):
+                    return (np.log(p[ids]) if kind == 'sequence' else p[ids]), h[ids]
+                before = len(pool)
+                chosen, pool, info = acquire(
+                    'cfp_al_adapted', pool, labeled, t, 0, 10, encode)
+                labeled.extend(chosen)
+                if t == 0:
+                    self.assertEqual(info, {})
+                    continue
+                self.assertEqual(info['kind'], 'cfp')
+                row = dict(eval_main_metric=0.5, budget=len(labeled),
+                           query_ids=chosen, **info)
+                result = json.loads(json.dumps(dict(predictions=['a'], **row),
+                                               default=_json_default))
+                self.assertEqual(result['budget'], 20)
+                self.assertEqual(len(result['combined']), before)
+                checkpoint = json.loads(json.dumps(
+                    dict(INIT_FOLDS_TEST_LOG=[[row]], seed_ids=[0]),
+                    indent=2, default=_json_default))
+                self.assertEqual(checkpoint['INIT_FOLDS_TEST_LOG'][0][0]['kind'], 'cfp')
 
     def test_same_pool_replay(self):
         from src.methods.rasa_sampler import replay

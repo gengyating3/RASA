@@ -11,6 +11,16 @@ from .preprocessing import dataset as data
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def _json_default(value):
+    """Serialise numpy diagnostics emitted by the sampling rules."""
+    if isinstance(value, np.ndarray):
+        return value.tolist()
+    if isinstance(value, np.generic):
+        return value.item()
+    raise TypeError('Object of type %s is not JSON serializable'
+                    % type(value).__name__)
+
+
 def load_inputs(task, version, paths):
     for name, path in paths.items():
         if not Path(path).is_file():
@@ -126,13 +136,14 @@ def run(params):
             model,score,outputs=train_round(task,tokenizer,train,val,test,smoke,folder)
             rows.append(dict(eval_main_metric=score,budget=len(selected),query_ids=chosen,**details))
             (folder/f'{stem}_s{seed}_k{len(selected)}.json').write_text(
-                json.dumps(dict(predictions=outputs,**rows[-1]),ensure_ascii=False),encoding='utf8')
+                json.dumps(dict(predictions=outputs,**rows[-1]),ensure_ascii=False,
+                           default=_json_default),encoding='utf8')
             print(seed,len(selected),score)
         del model
         logs.append(rows)
         payload['seed_ids'].append(seed)
         tmp=path.with_suffix('.tmp')
-        tmp.write_text(json.dumps(payload,indent=2),encoding='utf8')
+        tmp.write_text(json.dumps(payload,indent=2,default=_json_default),encoding='utf8')
         tmp.replace(path)
     return path
 
