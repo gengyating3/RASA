@@ -176,19 +176,23 @@ class NotebookParity(unittest.TestCase):
                              "Stale validation.csv in %s" % p.name)
 
     def test_sample_rasa_empty_cluster_parity(self):
-        """Notebook sample_rasa must use the same empty-cluster guard as src."""
+        """Notebook sampling must use the shared core's empty-cluster guard."""
         import json
         for p, spec in self._all_notebook_text():
             code = '\n'.join(''.join(c['source']) for c in spec['cells']
                              if c['cell_type'] == 'code')
-            if 'def sample_rasa' not in code:
+            if 'def sample_rasa' not in code and 'def sample_cfp_al_adapted' not in code:
                 continue
-            self.assertIn('for cluster_id in np.unique(km.labels_):', p.name + code,
-                          "sample_rasa lacks unique-label loop in %s" % p.name)
+            # Every notebook carries the generated core, whose _winners loops
+            # over np.unique(labels) and skips empty clusters.
+            self.assertIn('CANONICAL SELECTION CORE', p.name + code,
+                          "missing generated core in %s" % p.name)
+            self.assertIn('for cid in np.unique(labels):', p.name + code,
+                          "core lacks unique-label loop in %s" % p.name)
             self.assertIn('if len(members) == 0:', p.name + code,
-                          "sample_rasa lacks empty-cluster guard in %s" % p.name)
+                          "core lacks empty-cluster guard in %s" % p.name)
             self.assertNotIn('for cluster_id in range(m):', p.name + code,
-                             "sample_rasa still uses range(m) in %s" % p.name)
+                             "stale range(m) loop in %s" % p.name)
 
     def test_split_provenance_note_present(self):
         import json

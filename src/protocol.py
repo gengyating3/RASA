@@ -3,7 +3,7 @@ import re
 import numpy as np
 from sklearn.metrics import f1_score
 from sklearn.utils.random import sample_without_replacement
-from .methods import rasa_sampler as R, ablations as A, promptal_adapted as PA, query_core as Q
+from .methods import rasa_sampler as R, ablations as A, promptal_adapted as PA, query_core as Q, selection as SC
 
 VOCAB = {'MPQA-I': ['slight','low','medium','high','extreme'],
          'MPQA-P': ['negative','positive'],
@@ -67,9 +67,13 @@ def acquire(method, pool, labeled, t, seed, size, encode):
         chosen = [x for i,x in enumerate(pool) if i in take]
         rest = [x for i,x in enumerate(pool) if i not in take]
     elif method == 'cfp_al_adapted':
+        # Paper Sec. 5.3: recompute both sets with the previous validation-
+        # selected model, using complete-label conditional log probabilities.
+        # The labelled set is the real accumulated pool (t=0 is the cold start).
         lp,h = encode(pool, 'sequence')
         ll,g = encode(labels, 'sequence')
-        chosen, _ = Q.cfp_query(h,g,lp,ll,pool,labels,t,batch_size=size,k=10)
+        chosen, diag = SC.cfp_select(pool, labels, lp, ll, h, g, size, t, k=10)
+        info.update(diag)
         take = set(chosen)
         rest = [x for x in pool if x not in take]
     else:
@@ -85,10 +89,10 @@ def acquire(method, pool, labeled, t, seed, size, encode):
         elif method == 'rep_un':
             batch = R.sample_entropy(pool,pool,s,size,seed)
         elif method in ('promptal_adapted','promptal_validity_aware'):
-            # Two warm-up rounds at t=1,2 (t=0 is the shared cold start).
-            # warmup_iterations is a threshold: iteration < 3 -> t=1,2.
+            # Paper Sec. 5.3: t=0 is the shared representative cold start;
+            # from t=1 every batch uses the joint 0.9 U + 0.1 D rule.
             batch = PA.sample_promptal_adapted(*args[:4],seed=seed,iteration=t,
-                variant=method[len('promptal_'):],warmup_iterations=3)
+                variant=method[len('promptal_'):])
         else:
             batch = A.sample_ablation_variant(*args,iteration=t,variant=VARIANTS[method])
         chosen, _, rest, _ = batch

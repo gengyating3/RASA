@@ -50,37 +50,37 @@ class TestMethodRoutingRegression(unittest.TestCase):
         self.assertEqual(len(out), 10)
         self.assertEqual(len(set(out)), 10)
 
-    def test_promptal_warmup_delegates_to_clun(self):
-        """With clun_fn supplied, warm-up rounds delegate to ClUn."""
-        called = {"v": False}
-
-        def fake_clun(X, y, emb, number_of_samples, seed):
-            called["v"] = True
-            return X[:number_of_samples], y[:number_of_samples], \
-                X[number_of_samples:], y[number_of_samples:]
-
-        PA.sample_promptal_adapted(
-            self.ids, self.ids, (self.scores, self.encoder), 10,
-            seed=1, iteration=1, clun_fn=fake_clun)
-        self.assertTrue(called["v"])
-
-    def test_registry_promptal_injects_clun(self):
-        """The registry entry must inject RASA's ClUn warm-up callable."""
+    def test_promptal_has_no_warmup(self):
+        """Paper Sec. 5.3: from t=1 the joint rule runs; no ClUn delegation."""
         seen = {}
         original = PA.sample_promptal_adapted
 
         def spy(X, y, emb, m, **kw):
-            seen["clun"] = kw.get("clun_fn")
+            seen["kw"] = dict(kw)
             return original(X, y, emb, m, **kw)
 
         PA.sample_promptal_adapted = spy
         try:
             registry.get_entry("promptal")(
                 self.ids, self.ids, self.scores, self.encoder, self.ids, 10,
-                seed=1, iteration=5)
+                seed=1, iteration=1)
         finally:
             PA.sample_promptal_adapted = original
-        self.assertTrue(callable(seen["clun"]))
+        self.assertNotIn("warmup_iterations", seen["kw"])
+        self.assertNotIn("clun_fn", seen["kw"])
+
+    def test_promptal_legacy_warmup_kwargs_ignored(self):
+        """Legacy warm-up keywords are accepted but never switch algorithms."""
+        rng = np.random.RandomState(11)
+        scores = rng.dirichlet(np.ones(4), size=30)
+        enc = rng.randn(30, 5)
+        ids = list(range(30))
+        a = PA.sample_promptal_adapted(ids, ids, (scores, enc), 10, seed=3,
+                                       iteration=2)
+        b = PA.sample_promptal_adapted(ids, ids, (scores, enc), 10, seed=3,
+                                       iteration=2, warmup_iterations=3,
+                                       clun_fn=lambda *x: None)
+        self.assertEqual(a[0], b[0])
 
 
 class TestSamplerRobustness(unittest.TestCase):
@@ -156,8 +156,8 @@ class TestAulcBudgetProvenance(unittest.TestCase):
         self.assertEqual(reasons, [])
 
 
-class TestPromptALWarmupSchedule(unittest.TestCase):
-    """Paper: two ClUn warm-up rounds at t=1,2; joint PromptAL rule from t=3."""
+class TestPromptALStartsAtSecondBatch(unittest.TestCase):
+    """Paper Sec. 5.3: t=0 cold start; joint PromptAL rule from t=1 onward."""
 
     def setUp(self):
         rng = np.random.RandomState(7)
@@ -169,27 +169,25 @@ class TestPromptALWarmupSchedule(unittest.TestCase):
     def _entry(self):
         return registry.get_entry("promptal")
 
-    def test_warmup_rounds_are_exactly_two(self):
-        """t=1 and t=2 delegate to ClUn; t=3 onward uses PromptAL itself."""
-        seen = {"iters": []}
-        original = PA.sample_promptal_adapted
+    def test_joint_rule_from_first_query(self):
+        """t=1,2,3 all use the joint rule with the same 0.9/0.1 mixture."""
+        from src.methods import selection as SC
+        seen = []
+        original = SC.promptal_select
 
-        def spy(X, y, emb, m, **kw):
-            seen["iters"].append(kw.get("iteration"))
-            seen["threshold"] = kw.get("warmup_iterations")
-            return original(X, y, emb, m, **kw)
+        def spy(*a, **kw):
+            seen.append(kw.get("lam", SC.PROMPTAL_LAM))
+            return original(*a, **kw)
 
-        PA.sample_promptal_adapted = spy
+        SC.promptal_select = spy
         try:
             entry = self._entry()
             for t in (1, 2, 3, 4):
                 entry(self.ids, self.ids, self.scores, self.encoder, self.ids, 10,
                       seed=0, iteration=t)
         finally:
-            PA.sample_promptal_adapted = original
-        self.assertEqual(seen["iters"], [1, 2, 3, 4])
-        # threshold 3 with iteration < 3 -> warm-up at t=1,2 only.
-        self.assertEqual(seen["threshold"], 3)
+            SC.promptal_select = original
+        self.assertEqual(seen, [0.9, 0.9, 0.9, 0.9])
 
 
 if __name__ == "__main__":

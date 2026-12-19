@@ -56,7 +56,17 @@ python -m unittest discover -s tests -v
 The comparison methods are named **PromptAL (adapted)** and **CFP-AL (adapted)** in
 this repository: they are FLAN-T5-base adaptations of the original PromptAL-style
 and CFP-AL-style acquisition rules, comparable to but not identical to the published
-implementations.
+implementations. Both share the representative cold start at K=10 and then use
+their joint rule from the batch ending at K=20 onward (no ClUn warm-up). PromptAL
+combines entropy and local diversity as 0.9 U + 0.1 D; CFP-AL combines a
+feature term and a prediction term as (1 - 0.1t) F + 0.1t P over the real
+accumulated labelled set.
+
+A full run uses five sampling seeds (0-4), one training seed (0), and ten
+queries of ten records. The `smoke` mode is a two-batch, three-record, one-epoch
+sanity check and does not reproduce any reported figure. Primary results use
+AULC over K=40-100; K=30-100 and K=10-100 are also exported as sensitivity and
+legacy intervals. See `src/evaluation/aulc.py` and the protocol page.
 
 See the [experiment index](docs/experiments.md) for individual commands and the
 [protocol](docs/reproducibility.md) for scoring, outputs and resuming.
@@ -75,15 +85,21 @@ same acquisition rules and five-seed, ten-round protocol:
   For notebook execution install `requirements-lock.txt` and select its Python
   kernel; it adds `matplotlib`, `seaborn`, `datasets`, `ipykernel` and `nbformat`.
 
-The acquisition rules are defined once in `src/methods/` (`rasa_sampler.py`,
-`ablations.py`, `promptal_adapted.py`, `query_core.py`) and used by the shared
-engine. The self-contained notebooks carry the same rules inline so they run
-without importing the package; the core samplers (`sample_rasa`,
-`sample_kmeans_representative`, `sample_entropy`, and the cluster-then-entropy
-variant) are line-for-line equivalent, and a regression test checks that the
-notebook copies keep the empty-cluster guard and the stage-adaptive weights.
-Any change to a sampling rule must be applied to both locations; run
-`python -m unittest discover -s tests` to verify they stay in sync.
+The acquisition arithmetic is defined once in `src/methods/selection.py` and
+used by the shared engine. The self-contained notebooks embed the same source
+verbatim through `src/methods/selection_notebook_core.py` and the generator
+`scripts/generate_notebook_core.py`, so they run without importing the package
+while executing literally the same functions. After changing a rule, run the
+generator, then `python -m unittest discover -s tests`.
+
+`tests/test_selection_parity.py` executes the notebook-embedded functions and
+the shared module on identical inputs and compares the selected IDs, remaining
+pool order, uncertainty / representativeness / joint scores, invalid-score
+handling and weight schedules for every paper method across five seeds and ten
+rounds. PromptAL-style and CFP-AL-style use the shared representative cold start
+at K=10 and then apply their joint rule from the batch ending at K=20 onward;
+neither has a ClUn warm-up. CFP-AL-style uses the real accumulated labelled set
+and complete-label conditional probabilities.
 
 Train/validation/test acquisition is identical in both paths: MPQA uses the
 prepared document partitions, AG News and Amazon draw a stratified 1,200-row

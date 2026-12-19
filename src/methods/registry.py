@@ -130,12 +130,11 @@ def get_entry(key: str) -> Callable:
         return lambda X, y, scores, encoder, ids, m, seed=0, iteration=1: \
             R.sample_kmeans_representative(X, y, encoder, m, seed)
     if key == "promptal":
-        # Two ClUn warm-up rounds at t=1,2 (t=0 is the shared cold start);
-        # warmup_iterations is a threshold, so 3 yields iterations 1 and 2.
+        # Paper Sec. 5.3: the shared representative cold start is t=0; from
+        # t=1 onward the PromptAL-style joint rule applies (no ClUn warm-up).
         return lambda X, y, scores, encoder, ids, m, seed=0, iteration=1: \
             PA.sample_promptal_adapted(
-                X, y, (scores, encoder), m, seed=seed, iteration=iteration,
-                warmup_iterations=3, clun_fn=R.sample_kmeans_representative_then_entropy)
+                X, y, (scores, encoder), m, seed=seed, iteration=iteration)
     if key == "cfp_al":
         def cfp_entry(X, y, scores, encoder, ids, m, seed=0, iteration=1,
                       labeled_ids=None, labeled_features=None, labeled_logp=None):

@@ -9,6 +9,18 @@ Use the study's prepared splits with their original row order. For the split ide
 | Amazon Reviews (English) | one- to five-star review classification | English subset of the Multilingual Amazon Reviews Corpus, Keung, Lu, Szarvas & Smith (2020), doi:10.18653/v1/2020.emnlp-main.369 (https://registry.opendata.aws/amazon-reviews-ml/) |
 
 
+## Obtaining the evaluation splits
+
+The processed CSV splits are not redistributed in this repository. Download the
+source corpora from the links above and place the prepared files in the
+[input layout](data/README.md), or request the split identifiers from the
+corresponding author as stated in the Data availability statement. The shared
+engine and the self-contained notebooks read the same file names and derive the
+same train/validation/test partition: MPQA uses the prepared document
+partitions, while AG News and Amazon draw a stratified 1,200-row validation set
+with `random_state = SEED`. Both execution paths therefore acquire records from
+an identical pool order for a given seed.
+
 ## Preparation boundary
 
 The training entry point reads prepared CSV files in the [input layout](data/README.md). It operates after corpus annotation extraction, duplicate filtering and document partitioning.
